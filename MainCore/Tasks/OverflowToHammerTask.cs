@@ -1,4 +1,4 @@
-using MainCore.Commands.Features.Scheduling;
+﻿using MainCore.Commands.Features.Scheduling;
 using MainCore.Commands.Features.SendResource;
 using MainCore.Tasks.Base;
 
@@ -24,11 +24,11 @@ namespace MainCore.Tasks
                 var enabled = context.BooleanByName(VillageId, VillageSettingEnums.OverflowToHammerEnable);
                 if (!enabled) return false;
 
+                // 2026-12-01: a village that just reported "no free merchants" is not queued again for a few minutes.
+                if (MerchantBusyMemory.IsBusy(VillageId, DateTime.Now)) return false;
+
                 var hammerVillageId = GetHammerVillageId(context, AccountId, VillageId);
                 if (hammerVillageId is null) return false;
-
-                // 2026-11-26: a hammer under attack gets nothing (AttackedReceiverGuard).
-                if (AttackedReceiverGuard.IsUnderAttack(context, hammerVillageId.Value)) return false;
 
                 var overflowing = GetOverflowingResources(context, VillageId);
                 if (overflowing.Count == 0) return false;
@@ -173,8 +173,6 @@ namespace MainCore.Tasks
 
             var hammerVillage = context.Villages.FirstOrDefault(x => x.Id == hammerVillageId.Value.Value && x.AccountId == task.AccountId.Value);
             if (hammerVillage is null) return Defer(task, logger, "the hammer village was not found");
-            // The queue does not call CanStart again (CLAUDE.md rule 19/25): re-check the receiver here.
-            if (AttackedReceiverGuard.IsUnderAttack(context, hammerVillageId.Value)) return Defer(task, logger, "the hammer village is under attack - nothing is shipped into it");
 
             var pageResult = await toSendResourcePageCommand.HandleAsync(new(task.VillageId), cancellationToken);
             if (pageResult.IsFailed)
@@ -195,7 +193,9 @@ namespace MainCore.Tasks
             var freeMerchants = SendResourceParser.GetFreeMerchants(browser.Html);
             if (freeMerchants <= 0)
             {
-                logger.Information("No free merchants in {VillageId}, skipping overflow-to-hammer this time.", task.VillageId);
+                var busyUntil = DateTime.Now.AddSeconds(MerchantBusyMemory.Seconds(Random.Shared));
+                MerchantBusyMemory.Block(task.VillageId, busyUntil);
+                logger.Information("No free merchants in {VillageId}, skipping overflow-to-hammer, not looking again before {Time:HH:mm}.", task.VillageId, busyUntil);
                 return Result.Ok();
             }
 

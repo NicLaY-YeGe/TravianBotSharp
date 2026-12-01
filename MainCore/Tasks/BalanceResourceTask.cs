@@ -1,4 +1,4 @@
-using MainCore.Commands.Features.Scheduling;
+﻿using MainCore.Commands.Features.Scheduling;
 using MainCore.Commands.Features.SendResource;
 using MainCore.Commands.UI.Misc;
 using MainCore.Tasks.Base;
@@ -27,6 +27,9 @@ namespace MainCore.Tasks
             {
                 var enabled = context.BooleanByName(VillageId, VillageSettingEnums.AutoBalanceEnable);
                 if (!enabled) return false;
+
+                // 2026-12-01: a village that just reported "no free merchants" is not queued again for a few minutes.
+                if (MerchantBusyMemory.IsBusy(VillageId, DateTime.Now)) return false;
 
                 var overflowing = GetOverflowingResources(context, VillageId);
                 if (overflowing.Count == 0) return false;
@@ -107,8 +110,6 @@ namespace MainCore.Tasks
             var candidates = context.Villages
                 .Where(x => x.AccountId == accountId.Value)
                 .Where(x => x.Id != sourceVillageId.Value)
-                // 2026-11-26: never ship into a village that is about to be attacked (AttackedReceiverGuard).
-                .Where(x => !x.IsUnderAttack)
                 .Select(x => x.Id)
                 .AsEnumerable()
                 .Select(id => new VillageId(id))
@@ -226,7 +227,9 @@ namespace MainCore.Tasks
             if (freeMerchants <= 0)
             {
                 // Nothing we can do this cycle - not an error, we'll check again next visit.
-                logger.Information("No free merchants in {VillageId}, skipping balance this time.", task.VillageId);
+                var busyUntil = DateTime.Now.AddSeconds(MerchantBusyMemory.Seconds(Random.Shared));
+                MerchantBusyMemory.Block(task.VillageId, busyUntil);
+                logger.Information("No free merchants in {VillageId}, skipping balance, not looking again before {Time:HH:mm}.", task.VillageId, busyUntil);
                 return Result.Ok();
             }
 

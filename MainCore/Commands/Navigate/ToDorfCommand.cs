@@ -26,17 +26,14 @@
                 return Result.Ok();
             }
 
-            var (_, isFailed, element, errors) = await browser.GetElement(doc => NavigationBarParser.GetDorfButton(doc, dorf), cancellationToken);
-            if (isFailed) return Result.Fail(errors);
-
-            Result result;
-            result = await browser.Click(element, cancellationToken);
-            if (result.IsFailed) return result;
-
-            result = await browser.WaitPageChanged(url => dorf == 1 ? TravianUrl.IsDorf1(url) : TravianUrl.IsDorf2(url), $"dorf{dorf}", cancellationToken);
-            if (result.IsFailed) return result;
-
-            return Result.Ok();
+            // 2026-12-01: click + wait with the bounded recovery ladder (see NavigationClick): a lost click used to cost the
+            // full 45 s page-switch wait (2026-12-01 03:41, 10:02) and the next retry only came after that.
+            return await NavigationClick.ClickAndWaitAsync(
+                browser,
+                ct => browser.GetElement(doc => NavigationBarParser.GetDorfButton(doc, dorf), ct),
+                ct => browser.WaitPageChanged(url => dorf == 1 ? TravianUrl.IsDorf1(url) : TravianUrl.IsDorf2(url), $"dorf{dorf}", ct),
+                $"Open dorf{dorf}",
+                cancellationToken);
         }
 
         private static int GetCurrentDorf(string url)
