@@ -123,6 +123,19 @@ namespace MainCore.Services
             context.SetDefaultTimeout(DefaultActionTimeoutMs);
             context.SetDefaultNavigationTimeout(NavigationTimeoutMs);
 
+            // 2026-12-05: the consent box (consentmanager CMP) appears a moment after a page loaded and again after
+            // every full navigation, so the one look at the start of a task can be too early and the box then covers
+            // the login form (two accounts). A watcher inside every page clicks "Accept all" the moment it shows up.
+            // Best effort: DismissCookieConsentCommand still runs every task cycle.
+            try
+            {
+                await context.AddInitScriptAsync(CookieConsentParser.AutoAcceptInitScript);
+            }
+            catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
+            {
+                Logger.Warning("Could not install the cookie-consent watcher: {Message}", ex.Message);
+            }
+
             _context = context;
             _page = context.Pages.FirstOrDefault() ?? await context.NewPageAsync();
             _driver = new PlaywrightDriver(ResolvePage);

@@ -77,6 +77,11 @@ namespace MainCore.Services
             var taskQueue = _taskManager.GetTaskQueue(accountId);
 
             var status = taskQueue.Status;
+            if (status == StatusEnums.Paused)
+            {
+                await HandleManualPause(accountId);
+                return;
+            }
             if (status != StatusEnums.Online) return;
             var tasks = taskQueue.Tasks;
             if (tasks.Count == 0) return;
@@ -208,10 +213,13 @@ namespace MainCore.Services
                     logger.Warning("There is something wrong. Bot is pausing. Last exception is");
                     logger.Error(ex, "{Message}", ex.Message);
 
+                    logger.Warning("Account paused: an unexpected error ended the task {TaskName} (see above). It stays paused until Resume is pressed.", task.Description);
                     await NotifyPaused(accountId, scope, $"Unexpected error: {ex.Message}");
                 }
 
-                _taskManager.SetStatus(accountId, StatusEnums.Paused);
+                // 2026-12-05: the Pause button's StopCurrentTask sets Paused itself and the view model arms the 30-minute
+                // auto-resume right after; a second SetStatus from here, landing after that, would clear it again.
+                if (_taskManager.GetStatus(accountId) != StatusEnums.Paused) _taskManager.SetStatus(accountId, StatusEnums.Paused);
             }
 
             if (poliResult.Result is not null)
@@ -252,6 +260,7 @@ namespace MainCore.Services
                     {
                         var filename = await browser.Screenshot();
                         logger.Information(messageTemplate: "Screenshot saved as {FileName}", filename);
+                        logger.Warning("Account paused: the task {TaskName} ended with {Kind}. It stays paused until Resume is pressed.", task.Description, result.HasError<Stop>() ? "Stop" : "Retry (after the retries)");
                         await NotifyPaused(accountId, scope, message);
                         _taskManager.SetStatus(accountId, StatusEnums.Paused);
                     }
@@ -269,6 +278,7 @@ namespace MainCore.Services
                     }
                     else if (result.HasError<Cancel>())
                     {
+                        logger.Warning("Account paused: the task {TaskName} ended with Cancel. It stays paused until Resume is pressed.", task.Description);
                         await NotifyPaused(accountId, scope, message);
                         _taskManager.SetStatus(accountId, StatusEnums.Paused);
                     }
@@ -406,6 +416,31 @@ namespace MainCore.Services
             }
         }
 
+        // 2026-12-05: while the account is Paused the loop still ticks; this is where a pause made with the Pause button is
+        // written to the account's log (it used to leave no line at all when no task was running) and, 30 minutes later,
+        // ended. Pauses caused by an error never have an entry (see ManualPauseMemory), so they are not touched here.
+        private async Task HandleManualPause(AccountId accountId)
+        {
+            if (!ManualPauseMemory.IsArmed(accountId)) return;
+
+            var now = DateTime.Now;
+            var due = ManualPauseMemory.IsDue(accountId, now);
+            var announce = ManualPauseMemory.TryTakeAnnouncement(accountId, out var resumeAt);
+            if (!due && !announce) return;
+
+            using var scope = _serviceScopeFactory.CreateScope(accountId);
+            var logger = scope.ServiceProvider.GetRequiredService<IChromeBrowser>().Logger;
+            if (announce && !due)
+            {
+                logger.Information("Account paused by the user (Pause button). It resumes by itself at {Time} ({Minutes} min); press Resume to continue earlier.", resumeAt.ToString("HH:mm:ss"), ManualPauseMemory.ResumeAfterMinutes);
+            }
+            if (due)
+            {
+                logger.Information("The manual pause is over ({Minutes} min) - resuming the account.", ManualPauseMemory.ResumeAfterMinutes);
+                _taskManager.SetStatus(accountId, StatusEnums.Online);
+            }
+        }
+
         // The task that was running (if any) stays where it is; the queue is released and the account paused.
         private void HandleLoopFailure(AccountId accountId, Exception ex)
         {
@@ -416,7 +451,7 @@ namespace MainCore.Services
                 return;
             }
 
-            CrashLog.Write($"TimerManager loop of account {accountId} failed", ex);
+            CrashLog.Write($"TimerManager loop of account {accountId} failed", ex, closeLog: false);
             try
             {
                 var queue = _taskManager.GetTaskQueue(accountId);
@@ -428,7 +463,7 @@ namespace MainCore.Services
             }
             catch (Exception inner)
             {
-                CrashLog.Write($"TimerManager could not release the queue of account {accountId}", inner);
+                CrashLog.Write($"TimerManager could not release the queue of account {accountId}", inner, closeLog: false);
             }
         }
 

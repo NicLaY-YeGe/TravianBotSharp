@@ -35,9 +35,10 @@
             // OUT of the way, so a JS-level click (bypasses screen position entirely) is
             // used instead, and doubles as the fix for the underlying problem: any button
             // that ends up hidden under this overlay would otherwise eat clicks silently.
-            var result = await browser.ExecuteJsScript(
-                $"(document.querySelector('#cmpwrapper')?.shadowRoot?.querySelector('{CookieConsentParser.AcceptButtonSelector}') " +
-                $"?? document.querySelector('{CookieConsentParser.AcceptButtonSelector}'))?.click();");
+            // 2026-12-05: the lookup now lives in CookieConsentParser.DismissScript (shared with the page-level
+            // watcher that ChromeBrowser.Setup installs); it also finds a host that is not called #cmpwrapper and
+            // ignores a button that is not visible.
+            var result = await browser.ExecuteJsScript(CookieConsentParser.DismissScript);
             if (result.IsFailed)
             {
                 // 2026-10-28: a click on the popup (or a page that was just loading) can destroy the JS context while the

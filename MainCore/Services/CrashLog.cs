@@ -8,7 +8,9 @@ namespace MainCore.Services
         private static readonly object Gate = new();
         private static bool _installed;
 
-        public static void Write(string source, Exception? exception)
+        // closeLog: true for a dying process (flush and close the log), false when the app lives on (TimerManager loop failure:
+        // closing the logger there silenced every account's log although the process kept running).
+        public static void Write(string source, Exception? exception, bool closeLog = true)
         {
             try
             {
@@ -29,7 +31,7 @@ namespace MainCore.Services
             try
             {
                 Serilog.Log.Error(exception, "{Source}", source);
-                Serilog.Log.CloseAndFlush();
+                if (closeLog) Serilog.Log.CloseAndFlush();
             }
             catch
             {
