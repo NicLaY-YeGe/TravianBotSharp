@@ -75,6 +75,14 @@ namespace MainCore.Services
                 taskManager.Add(claimDailyQuestRewardTask);
             }
 
+            // 2026-10-25: periodic attack look-out (see AttackCheckTask) - re-armed here after every
+            // login / Restart, since TaskManager.Clear() wipes it like every other task.
+            var attackCheckTask = new AttackCheckTask.Task(accountId);
+            if (attackCheckTask.CanStart(context) && !taskManager.IsExist<AttackCheckTask.Task>(accountId))
+            {
+                taskManager.Add(attackCheckTask);
+            }
+
             var villagesSpec = new VillagesSpec(accountId);
             var villages = context.Villages
                 .WithSpecification(villagesSpec)
@@ -126,6 +134,14 @@ namespace MainCore.Services
                 if (cropOasisScanTask.CanStart(context) && !taskManager.IsExist<CropOasisScanTask.Task>(accountId, village))
                 {
                     taskManager.Add(cropOasisScanTask);
+                }
+
+                // 2026-12-06: park troops before the Sleep task / the offline hours (see ParkTroopsTask). Re-armed here
+                // after every login / Restart (TaskManager.Clear() wipes it, CLAUDE.md rule 6).
+                var parkTroopsTask = new ParkTroopsTask.Task(accountId, village);
+                if (parkTroopsTask.CanStart(context) && !taskManager.IsExist<ParkTroopsTask.Task>(accountId, village))
+                {
+                    taskManager.Add(parkTroopsTask);
                 }
             }
             var hasBuildJobVillagesSpec = new HasBuildJobVillagesSpec(accountId);

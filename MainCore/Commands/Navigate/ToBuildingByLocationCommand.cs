@@ -27,6 +27,9 @@ namespace MainCore.Commands.Navigate
             var node = GetBuilding(browser.Html, location)!;
 
             Result result;
+            // 2026-12-01: the two plain-click branches go through the bounded recovery ladder (see NavigationClick); the wall
+            // branches (URL navigation / script) are unchanged.
+            Func<CancellationToken, Task<Result<IWebElement>>>? clickFinder = null;
             if (location > 18 && node.HasClass("g0"))
             {
                 if (location == 40) // wall
@@ -38,11 +41,7 @@ namespace MainCore.Commands.Navigate
                 else
                 {
                     var css = $"#villageContent > div.buildingSlot.a{location} > svg > path";
-                    (_, isFailed, element, errors) = await browser.GetElement(By.CssSelector(css), cancellationToken);
-                    if (isFailed) return Result.Fail(errors);
-
-                    result = await browser.Click(element, cancellationToken);
-                    if (result.IsFailed) return result;
+                    clickFinder = ct => browser.GetElement(By.CssSelector(css), ct);
                 }
             }
             else
@@ -62,12 +61,21 @@ namespace MainCore.Commands.Navigate
                 }
                 else
                 {
-                    result = await browser.Click(element, cancellationToken);
-                    if (result.IsFailed) return result;
+                    clickFinder = ct => browser.GetElement(doc => GetBuilding(doc, location), ct);
                 }
             }
 
-            result = await browser.WaitPageChanged("build", cancellationToken);
+            if (clickFinder is not null)
+            {
+                return await NavigationClick.ClickAndWaitAsync(
+                    browser,
+                    clickFinder,
+                    ct => browser.WaitPageChanged(TravianUrl.IsBuilding, "building page", ct),
+                    $"Open the building at #{location}",
+                    cancellationToken);
+            }
+
+            result = await browser.WaitPageChanged(TravianUrl.IsBuilding, "building page", cancellationToken);
             if (result.IsFailed) return result;
 
             return Result.Ok();
