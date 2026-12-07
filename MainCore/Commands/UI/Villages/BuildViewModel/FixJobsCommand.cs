@@ -23,8 +23,19 @@ namespace MainCore.Commands.UI.Villages.BuildViewModel
             LogFieldMap(logger, villageId, fieldMap);
 
             var dropped = new List<(string Job, string Reason)>();
+            var relocated = new List<string>();
             var layoutSummary = DescribeLayout(buildings);
-            var modifiedJobs = GetModifiedJobs(buildings, jobs, shuffle, fieldMap, dropped).ToList();
+            var reservedLocations = GetReservedLocations(jobs);
+            var modifiedJobs = GetModifiedJobs(buildings, jobs, shuffle, fieldMap, dropped, reservedLocations, relocated).ToList();
+
+            // 2026-12-07: a job whose slot is taken by another building (e.g. the template's Town Hall at 21 while its own
+            // Sawmill also sits at 21) moves to a free slot no other job of the list wants, instead of being left out.
+            if (relocated.Count > 0)
+            {
+                logger.Information(
+                    "Build list for village {VillageId}: the slot of {Count} job(s) was taken by another building, moved to a free slot: {Details}",
+                    villageId, relocated.Count, string.Join("; ", relocated));
+            }
 
             // 2026-11-20 diagnostics: a template applied to a new village once matched only the resource-field jobs (38/66) and the
             // cause could not be found from the logs. Say WHY every job was left out, together with what the layout looked like.
@@ -119,7 +130,26 @@ namespace MainCore.Commands.UI.Villages.BuildViewModel
                 BuildingEnums.Cropland,}},
         };
 
-        private static IEnumerable<JobDto> GetModifiedJobs(List<BuildingItem> buildings, List<JobDto> jobs, bool shuffle, Dictionary<(int Type, int Location), int> fieldMap, List<(string Job, string Reason)> dropped)
+        // Slots (centre, not fields) that some job of the list asks for - a relocated job must not take one of them.
+        private static HashSet<int> GetReservedLocations(List<JobDto> jobs)
+        {
+            var reserved = new HashSet<int>();
+            foreach (var job in jobs)
+            {
+                if (job.Type != JobTypeEnums.NormalBuild) continue;
+                try
+                {
+                    var plan = JsonSerializer.Deserialize<NormalBuildPlan>(job.Content);
+                    if (plan is not null && !plan.Type.IsResourceField()) reserved.Add(plan.Location);
+                }
+                catch (JsonException)
+                {
+                }
+            }
+            return reserved;
+        }
+
+        private static IEnumerable<JobDto> GetModifiedJobs(List<BuildingItem> buildings, List<JobDto> jobs, bool shuffle, Dictionary<(int Type, int Location), int> fieldMap, List<(string Job, string Reason)> dropped, HashSet<int> reservedLocations, List<string> relocated)
         {
             var changedLocations = new Dictionary<int, int>();
             foreach (var job in jobs)
@@ -137,7 +167,12 @@ namespace MainCore.Commands.UI.Villages.BuildViewModel
                             }
                             else
                             {
-                                Modify(buildings, plan, changedLocations, shuffle);
+                                var before = plan.Location;
+                                Modify(buildings, plan, changedLocations, shuffle, reservedLocations);
+                                if (!shuffle && plan.Location != before && !plan.Type.IsMultipleBuilding() && IsSlotConflictMove(buildings, plan, before))
+                                {
+                                    relocated.Add($"{plan.Type} to {plan.Level}: {before} -> {plan.Location}");
+                                }
                             }
                             job.Content = GetContent(plan);
 
@@ -202,7 +237,16 @@ namespace MainCore.Commands.UI.Villages.BuildViewModel
             return true;
         }
 
-        private static void Modify(List<BuildingItem> buildings, NormalBuildPlan plan, Dictionary<int, int> changedLocations, bool shuffle)
+        // True when the plan ended up on a free slot after its own slot was found taken (not a "same type elsewhere" move).
+        private static bool IsSlotConflictMove(List<BuildingItem> buildings, NormalBuildPlan plan, int before)
+        {
+            var oldSlot = buildings.Find(x => x.Location == before);
+            var newSlot = buildings.Find(x => x.Location == plan.Location);
+            return oldSlot is not null && oldSlot.Type != BuildingEnums.Site && oldSlot.Type != plan.Type
+                && newSlot is not null && newSlot.Type == BuildingEnums.Site;
+        }
+
+        private static void Modify(List<BuildingItem> buildings, NormalBuildPlan plan, Dictionary<int, int> changedLocations, bool shuffle, HashSet<int> reservedLocations)
         {
             if (plan.Type.IsResourceField()) return;
 
@@ -229,10 +273,31 @@ namespace MainCore.Commands.UI.Villages.BuildViewModel
 
             if (_excludedLocations.Contains(plan.Location)) return;
 
+            if (!shuffle && ModifyConflict(buildings, plan, reservedLocations)) return;
+
             if (shuffle)
             {
                 ModifyRandom(buildings, plan, changedLocations);
             }
+        }
+
+        // 2026-12-07 (live log 2026-12-05, new village: "TownHall to 1 (location 21 holds Sawmill)"): the plan's slot holds a
+        // different building (including one an earlier job of the same list just claimed) - take the lowest free centre
+        // slot that no job of the list asks for. No such slot = the job is left out as before.
+        private static bool ModifyConflict(List<BuildingItem> buildings, NormalBuildPlan plan, HashSet<int> reservedLocations)
+        {
+            var atSlot = buildings.Find(x => x.Location == plan.Location);
+            if (atSlot is null || atSlot.Type == BuildingEnums.Site || atSlot.Type == plan.Type) return false;
+
+            var free = buildings
+                .Where(x => x.Type == BuildingEnums.Site && x.Location > 18)
+                .Where(x => !_excludedLocations.Contains(x.Location) && !reservedLocations.Contains(x.Location))
+                .OrderBy(x => x.Location)
+                .FirstOrDefault();
+            if (free is null) return false;
+
+            plan.Location = free.Location;
+            return true;
         }
 
         private static bool ModifyMultiple(List<BuildingItem> buildings, NormalBuildPlan plan)

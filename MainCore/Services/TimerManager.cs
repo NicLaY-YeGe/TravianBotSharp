@@ -232,13 +232,25 @@ namespace MainCore.Services
                     {
                         // 2026-11-17: a Skip that only carries planned-wait reasons ("Construction queue is full", a prerequisite
                         // in the queue) is a wait, not a failure (35 pairs of warnings in 10 h).
+                        // 2026-12-07: a prerequisite that is already in the queue also returns a "missing" error for the same
+                        // building (PlannedWaitRules); that pair is a wait too.
                         var plannedWait = result.HasError<Skip>()
                             && result.Errors.OfType<NextExecuteError>().Any()
-                            && result.Errors.All(e => e is Skip || e is NextExecuteError);
+                            && PlannedWaitRules.IsQuiet(result.Errors);
+                        // 2026-12-07: the Pause button stops the running task with Cancel; the account is already Paused then (and
+                        // ManualPauseMemory armed), so this is the user's own action, not a failure.
+                        var stoppedByPauseButton = !plannedWait
+                            && result.HasError<Cancel>()
+                            && !result.HasError<Stop>() && !result.HasError<Retry>()
+                            && _taskManager.GetStatus(accountId) == StatusEnums.Paused;
                         if (plannedWait)
                         {
                             var reason = string.Join("; ", result.Errors.OfType<NextExecuteError>().Select(e => e.Message));
                             logger.Information("Task {TaskName} waits: {Reason}", task.Description, reason);
+                        }
+                        else if (stoppedByPauseButton)
+                        {
+                            logger.Information("Task {TaskName} was stopped by the Pause button.", task.Description);
                         }
                         else
                         {
@@ -275,6 +287,11 @@ namespace MainCore.Services
                             _taskManager.ReOrder(accountId);
                             logger.Information("Schedule next run at {Time}", task.ExecuteAt.ToString("yyyy-MM-dd HH:mm:ss"));
                         }
+                    }
+                    else if (result.HasError<Cancel>() && _taskManager.GetStatus(accountId) == StatusEnums.Paused)
+                    {
+                        // Already paused by the Pause button: nothing to add - a second SetStatus here would also clear the
+                        // 30-minute auto-resume that the button armed (ManualPauseMemory).
                     }
                     else if (result.HasError<Cancel>())
                     {

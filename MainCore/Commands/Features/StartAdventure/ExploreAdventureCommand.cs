@@ -13,7 +13,7 @@ namespace MainCore.Commands.Features.StartAdventure
             ILogger logger,
             CancellationToken cancellationToken)
         {
-            if (!AdventureParser.CanStartAdventure(browser.Html)) return Skip.Error.WithError("No adventure available");
+            if (!AdventureParser.CanStartAdventure(browser.Html)) return Skip.Error.WithError(new NoAdventureError());
 
             var adventureButton = AdventureParser.GetAdventureButton(browser.Html);
             // 2026-11-04: Skip, not Retry (CLAUDE.md rule 4): a missing button must never hold the queue or pause the account.
