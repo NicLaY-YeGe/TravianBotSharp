@@ -1,3 +1,5 @@
+using FluentResults;
+using MainCore.Enums;
 using MainCore.Errors;
 
 namespace MainCore.Test.Errors
@@ -7,12 +9,15 @@ namespace MainCore.Test.Errors
     {
         private static readonly DateTime Later = new(2026, 12, 7, 18, 0, 0);
 
+        // Skip has a private constructor; its error comes from Skip.Error.
+        private static IError SkipMarker() => Skip.Error.Errors[0];
+
         [Fact]
         public void PrerequisitePair_IsQuiet()
         {
             var errors = new List<IError>
             {
-                new Skip(),
+                SkipMarker(),
                 UpgradeBuildingError.PrerequisiteBuildingMissing(BuildingEnums.Barracks, 3),
                 NextExecuteError.PrerequisiteBuildingInQueue(BuildingEnums.Barracks, 3, Later),
             };
@@ -24,7 +29,7 @@ namespace MainCore.Test.Errors
         {
             var errors = new List<IError>
             {
-                new Skip(),
+                SkipMarker(),
                 UpgradeBuildingError.PrerequisiteBuildingMissing(BuildingEnums.Barracks, 3),
             };
             PlannedWaitRules.IsQuiet(errors).ShouldBeFalse();
@@ -33,13 +38,13 @@ namespace MainCore.Test.Errors
         [Fact]
         public void NoAdventure_IsQuiet()
         {
-            PlannedWaitRules.IsQuiet(new List<IError> { new Skip(), new NoAdventureError() }).ShouldBeTrue();
+            PlannedWaitRules.IsQuiet(new List<IError> { SkipMarker(), new NoAdventureError() }).ShouldBeTrue();
         }
 
         [Fact]
         public void OnlySkip_IsNotQuiet()
         {
-            PlannedWaitRules.IsQuiet(new List<IError> { new Skip() }).ShouldBeFalse();
+            PlannedWaitRules.IsQuiet(new List<IError> { SkipMarker() }).ShouldBeFalse();
         }
     }
 }
