@@ -59,6 +59,16 @@ namespace MainCore.Tasks
         {
             var villageId = task.VillageId;
 
+            // 2026-12-07, user request: the troops of "Park troops" must leave together, so this village's Oasis scout is held
+            // from 30-45 min before the park send until the bot is away. ExecuteAt moves first (rule 16).
+            var parkHoldUntil = MainCore.Commands.Features.ParkTroops.ParkTroopsMemory.OasisHoldUntil(villageId.Value, DateTime.Now);
+            if (parkHoldUntil is { } holdUntil)
+            {
+                task.ExecuteAt = holdUntil.AddSeconds(Random.Shared.Next(5, 60));
+                logger.Information("Oasis scout in {VillageId}: held for Park troops (troops must be at home), looking again at {Time:HH:mm}.", villageId, task.ExecuteAt);
+                return Result.Ok();
+            }
+
             // 2026-10-25, user decision: with the hero below the same minimum health the adventure uses
             // (MinHeroHealthPercent, 0 = no restriction) Oasis scout does not run at all - no page
             // visits, no sends - and looks again later. In the 2026-10-24 log the hero stood at 0% and

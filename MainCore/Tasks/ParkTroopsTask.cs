@@ -108,11 +108,12 @@ namespace MainCore.Tasks
                 var leadMin = context.ByName(villageId, VillageSettingEnums.ParkTroopsLeadMinMinutes);
                 var leadMax = context.ByName(villageId, VillageSettingEnums.ParkTroopsLeadMaxMinutes);
                 var lead = ParkTroopsRules.PickLeadMinutes(leadMin, leadMax, Random.Shared);
-                state = new ParkTroopsMemory.State(awayAt, lead, 0, false);
+                var hold = ParkTroopsRules.PickLeadMinutes(ParkTroopsRules.DefaultOasisHoldMinMinutes, ParkTroopsRules.DefaultOasisHoldMaxMinutes, Random.Shared);
+                state = new ParkTroopsMemory.State(awayAt, lead, hold, 0, false);
                 ParkTroopsMemory.Set(villageId.Value, state);
                 logger.Information(
-                    "Park troops in {VillageId}: the bot goes away ({Kind}) at {AwayAt:yyyy-MM-dd HH:mm} - troops go to ({X}|{Y}) {Lead} min before, at {SendAt:HH:mm}.",
-                    villageId, awayText, awayAt, targetX, targetY, lead, awayAt.AddMinutes(-lead));
+                    "Park troops in {VillageId}: the bot goes away ({Kind}) at {AwayAt:yyyy-MM-dd HH:mm} - troops go to ({X}|{Y}) {Lead} min before, at {SendAt:HH:mm}; Oasis scout is held from {HoldFrom:HH:mm}.",
+                    villageId, awayText, awayAt, targetX, targetY, lead, awayAt.AddMinutes(-lead), awayAt.AddMinutes(-lead - hold));
             }
 
             if (state.Done)

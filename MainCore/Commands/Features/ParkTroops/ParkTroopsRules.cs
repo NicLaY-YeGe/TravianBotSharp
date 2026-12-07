@@ -33,6 +33,12 @@ namespace MainCore.Commands.Features.ParkTroops
         // Two "away" moments closer than this are the same one (the Sleep task's time can move by seconds).
         public const int SameAwayToleranceMinutes = 5;
 
+        // 2026-12-07, user request: the troops must leave TOGETHER, so Oasis scout (which sends troops and the hero to oases
+        // and keeps them out for hours) is held 30-45 min before the park send (one random value per away moment) until
+        // the bot is away. Troops it sent earlier are home again by then.
+        public const int DefaultOasisHoldMinMinutes = 30;
+        public const int DefaultOasisHoldMaxMinutes = 45;
+
         public enum AwayKind
         {
             Sleep,
@@ -93,6 +99,16 @@ namespace MainCore.Commands.Features.ParkTroops
             var min = Math.Max(minMinutes, 1);
             var max = Math.Max(maxMinutes, min);
             return random.Next(min, max + 1);
+        }
+
+        // Until when Oasis scout must stay quiet for this village, or null when it may run. The hold starts
+        // holdMinutes before the send time (away - lead) and ends just after the away moment.
+        public static DateTime? OasisHoldUntil(DateTime awayAt, int leadMinutes, int holdMinutes, DateTime now)
+        {
+            var sendFrom = awayAt.AddMinutes(-Math.Max(leadMinutes, 1));
+            var holdFrom = sendFrom.AddMinutes(-Math.Max(holdMinutes, 0));
+            var holdUntil = awayAt.AddMinutes(1);
+            return now >= holdFrom && now < holdUntil ? holdUntil : null;
         }
 
         public static Decision Decide(DateTime awayAt, int leadMinutes, DateTime now)

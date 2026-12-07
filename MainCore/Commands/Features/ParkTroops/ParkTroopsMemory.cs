@@ -8,7 +8,7 @@ namespace MainCore.Commands.Features.ParkTroops
     // twice. Pure (plain ints), keyed by the village's database id.
     public static class ParkTroopsMemory
     {
-        public sealed record State(DateTime AwayAt, int LeadMinutes, int Attempts, bool Done);
+        public sealed record State(DateTime AwayAt, int LeadMinutes, int HoldMinutes, int Attempts, bool Done);
 
         private static readonly ConcurrentDictionary<int, State> Items = new();
 
@@ -16,6 +16,13 @@ namespace MainCore.Commands.Features.ParkTroops
             => Items.TryGetValue(villageId, out var state) ? state : null;
 
         public static void Set(int villageId, State state) => Items[villageId] = state;
+
+        // Oasis scout asks this at the start of every run (2026-12-07).
+        public static DateTime? OasisHoldUntil(int villageId, DateTime now)
+        {
+            var state = Get(villageId);
+            return state is null ? null : ParkTroopsRules.OasisHoldUntil(state.AwayAt, state.LeadMinutes, state.HoldMinutes, now);
+        }
 
         public static void Clear(int villageId) => Items.TryRemove(villageId, out _);
     }

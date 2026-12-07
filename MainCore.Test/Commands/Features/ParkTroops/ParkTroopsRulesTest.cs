@@ -183,6 +183,17 @@ namespace MainCore.Test.Commands.Features.ParkTroops
         }
 
         [Fact]
+        public void OasisHoldUntil_HoldsFromBeforeTheSendTimeUntilJustAfterAway()
+        {
+            var away = new DateTime(2026, 12, 6, 23, 0, 0);
+            // lead 15 -> send 22:45, hold 40 -> hold from 22:05
+            ParkTroopsRules.OasisHoldUntil(away, 15, 40, new DateTime(2026, 12, 6, 22, 4, 0)).ShouldBeNull();
+            ParkTroopsRules.OasisHoldUntil(away, 15, 40, new DateTime(2026, 12, 6, 22, 5, 0)).ShouldBe(away.AddMinutes(1));
+            ParkTroopsRules.OasisHoldUntil(away, 15, 40, new DateTime(2026, 12, 6, 22, 59, 0)).ShouldBe(away.AddMinutes(1));
+            ParkTroopsRules.OasisHoldUntil(away, 15, 40, away.AddMinutes(1)).ShouldBeNull();
+        }
+
+        [Fact]
         public void SameAway_ToleratesSecondsOfDrift()
         {
             var a = new DateTime(2026, 12, 6, 23, 0, 0);
