@@ -99,6 +99,16 @@ namespace MainCore.UI.Models.Input
         public AmountInputViewModel DodgeSendSecondsBeforeImpact { get; } = new();
         public AmountInputViewModel DodgeRecallSecondsAfterSend { get; } = new();
 
+        // 2026-12-06: park troops at an unoccupied oasis before the Sleep task / the offline hours (ParkTroopsTask).
+        [Reactive]
+        private bool _parkTroopsEnable;
+
+        public DodgeTroopSelectorViewModel ParkTroopSlots { get; } = new();
+        public AmountInputViewModel ParkTroopsTargetX { get; } = new();
+        public AmountInputViewModel ParkTroopsTargetY { get; } = new();
+        public AmountInputViewModel ParkTroopsLeadMinMinutes { get; } = new();
+        public AmountInputViewModel ParkTroopsLeadMaxMinutes { get; } = new();
+
         [Reactive]
         private bool _defendDonateEnable;
 
@@ -296,6 +306,13 @@ namespace MainCore.UI.Models.Input
             DodgeSendSecondsBeforeImpact.Set(settings.GetValueOrDefault(VillageSettingEnums.DodgeSendSecondsBeforeImpact));
             DodgeRecallSecondsAfterSend.Set(settings.GetValueOrDefault(VillageSettingEnums.DodgeRecallSecondsAfterSend));
 
+            ParkTroopsEnable = settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsEnable) == 1;
+            ParkTroopSlots.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsSlotsMask), tribe);
+            ParkTroopsTargetX.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsTargetX));
+            ParkTroopsTargetY.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsTargetY));
+            ParkTroopsLeadMinMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsLeadMinMinutes));
+            ParkTroopsLeadMaxMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsLeadMaxMinutes));
+
             DefendDonateEnable = settings.GetValueOrDefault(VillageSettingEnums.DefendDonateEnable) == 1;
             DodgeRaidEnable = settings.GetValueOrDefault(VillageSettingEnums.DodgeRaidEnable) == 1;
 
@@ -430,6 +447,13 @@ namespace MainCore.UI.Models.Input
             var dodgeSendSecondsBeforeImpact = DodgeSendSecondsBeforeImpact.Get();
             var dodgeRecallSecondsAfterSend = DodgeRecallSecondsAfterSend.Get();
 
+            var parkTroopsEnable = ParkTroopsEnable ? 1 : 0;
+            var parkTroopsSlotsMask = ParkTroopSlots.Get();
+            var parkTroopsTargetX = ParkTroopsTargetX.Get();
+            var parkTroopsTargetY = ParkTroopsTargetY.Get();
+            var parkTroopsLeadMinMinutes = Math.Max(ParkTroopsLeadMinMinutes.Get(), 1);
+            var parkTroopsLeadMaxMinutes = Math.Max(ParkTroopsLeadMaxMinutes.Get(), parkTroopsLeadMinMinutes);
+
             var defendDonateEnable = DefendDonateEnable ? 1 : 0;
             var dodgeRaidEnable = DodgeRaidEnable ? 1 : 0;
 
@@ -548,6 +572,12 @@ namespace MainCore.UI.Models.Input
                 { VillageSettingEnums.DodgeTargetY, dodgeTargetY },
                 { VillageSettingEnums.DodgeSendSecondsBeforeImpact, dodgeSendSecondsBeforeImpact },
                 { VillageSettingEnums.DodgeRecallSecondsAfterSend, dodgeRecallSecondsAfterSend },
+                { VillageSettingEnums.ParkTroopsEnable, parkTroopsEnable },
+                { VillageSettingEnums.ParkTroopsSlotsMask, parkTroopsSlotsMask },
+                { VillageSettingEnums.ParkTroopsTargetX, parkTroopsTargetX },
+                { VillageSettingEnums.ParkTroopsTargetY, parkTroopsTargetY },
+                { VillageSettingEnums.ParkTroopsLeadMinMinutes, parkTroopsLeadMinMinutes },
+                { VillageSettingEnums.ParkTroopsLeadMaxMinutes, parkTroopsLeadMaxMinutes },
 
                 { VillageSettingEnums.DefendDonateEnable, defendDonateEnable },
                 { VillageSettingEnums.DodgeRaidEnable, dodgeRaidEnable },
@@ -664,6 +694,7 @@ namespace MainCore.UI.Models.Input
                     CavalryShares.ChangeTribe(tribe);
                     SiegeShares.ChangeTribe(tribe);
                     DodgeTroopSlots.ChangeTribe(tribe);
+                    ParkTroopSlots.ChangeTribe(tribe);
                 });
         }
     }

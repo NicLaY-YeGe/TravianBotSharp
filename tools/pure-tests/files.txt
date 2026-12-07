@@ -119,3 +119,7 @@ MainCore/Parsers/SurroundingReportParser.cs
 MainCore.Test/Parsers/SurroundingReportParserTest.cs
 MainCore/Commands/Features/OasisScout/OasisScoutRules.cs
 MainCore.Test/Commands/Features/OasisScout/OasisScoutRulesTest.cs
+MainCore/Commands/Features/ParkTroops/ParkTroopsRules.cs
+MainCore/Commands/Features/ParkTroops/ParkTroopsMemory.cs
+MainCore.Test/Commands/Features/ParkTroops/ParkTroopsRulesTest.cs
+MainCore.Test/Commands/Features/ParkTroops/ParkTroopsMemoryTest.cs

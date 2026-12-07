@@ -131,6 +131,26 @@
                 }
             }
 
+            // 2026-12-06: Park troops before sleep / offline hours. Switched off = the queued task goes (rule 19) and its
+            // memory with it; switched on = queued when the setting is usable. A changed coordinate / slot / lead is read
+            // by the task itself at its next run.
+            if (settings.ContainsKey(VillageSettingEnums.ParkTroopsEnable))
+            {
+                if (settings[VillageSettingEnums.ParkTroopsEnable] == 1)
+                {
+                    var task = new ParkTroopsTask.Task(accountId, villageId);
+                    if (task.CanStart(context) && !taskManager.IsExist<ParkTroopsTask.Task>(accountId, villageId))
+                    {
+                        taskManager.Add(task);
+                    }
+                }
+                else
+                {
+                    taskManager.Remove<ParkTroopsTask.Task>(accountId, villageId);
+                    MainCore.Commands.Features.ParkTroops.ParkTroopsMemory.Clear(villageId.Value);
+                }
+            }
+
             if (settings.ContainsKey(VillageSettingEnums.AutoRefreshEnable))
             {
                 if (settings[VillageSettingEnums.AutoRefreshEnable] == 1)

@@ -489,6 +489,43 @@
                     <Expander IsExpanded="False">
                         <Expander.Header>
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Park troops before sleep / offline hours" FontWeight="Bold" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource OnBadge}" Visibility="{Binding IsChecked, ElementName=ParkTroopsEnable, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Margin="24,4,0,4">
+                            <CheckBox x:Name="ParkTroopsEnable" Content="Park: send the checked troop types to an unoccupied oasis shortly before the bot goes to sleep or its offline hours start">
+                                <CheckBox.ToolTip>
+                                    <TextBlock TextWrapping="Wrap" MaxWidth="420" Text="Shortly before the Sleep task starts, or before the first offline hour of the account's online hours, the troops of the checked types that are at home are sent as a raid to the oasis below and come home by themselves (they are never recalled). Use an UNOCCUPIED oasis without animals. The village stands empty while the bot is away, so pick an oasis far enough that the trip lasts as long as the sleep." />
+                                </CheckBox.ToolTip>
+                            </CheckBox>
+                            <StackPanel Visibility="{Binding IsChecked, ElementName=ParkTroopsEnable, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Troop types to park" Margin="0,4,0,0" />
+                                <ItemsControl x:Name="ParkTroopItems">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding TroopName}" IsChecked="{Binding IsChecked}" Margin="0,0,10,4" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <uc:AmountInputUc x:Name="ParkTroopsTargetX" Text="Oasis X" Unit="" />
+                                <uc:AmountInputUc x:Name="ParkTroopsTargetY" Text="Oasis Y" Unit="" />
+                                <uc:AmountInputUc x:Name="ParkTroopsLeadMinMinutes" Text="Send at the earliest this many minutes before" Unit="min" />
+                                <uc:AmountInputUc x:Name="ParkTroopsLeadMaxMinutes" Text="Send at the latest this many minutes before" Unit="min" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                </Border>
+
+                <Border Style="{DynamicResource Box}">
+                    <Expander IsExpanded="False">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Defend on attack or raid" FontWeight="Bold" VerticalAlignment="Center" />
                                 <TextBlock Style="{StaticResource OnBadge}" Visibility="{Binding IsChecked, ElementName=DefendDonateEnable, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>

@@ -87,6 +87,13 @@ namespace WPFUI.Views.Tabs.Villages
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.DodgeSendSecondsBeforeImpact, v => v.DodgeSendSecondsBeforeImpact.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.DodgeRecallSecondsAfterSend, v => v.DodgeRecallSecondsAfterSend.ViewModel).DisposeWith(d);
 
+                this.Bind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsEnable, v => v.ParkTroopsEnable.IsChecked).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopSlots.Items, v => v.ParkTroopItems.ItemsSource).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsTargetX, v => v.ParkTroopsTargetX.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsTargetY, v => v.ParkTroopsTargetY.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsLeadMinMinutes, v => v.ParkTroopsLeadMinMinutes.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsLeadMaxMinutes, v => v.ParkTroopsLeadMaxMinutes.ViewModel).DisposeWith(d);
+
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoSettleEnable, v => v.AutoSettleEnable.IsChecked).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoApplyBuildTemplateEnable, v => v.AutoApplyBuildTemplateEnable.IsChecked).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.AutoSettleTargetX, v => v.AutoSettleTargetX.ViewModel).DisposeWith(d);

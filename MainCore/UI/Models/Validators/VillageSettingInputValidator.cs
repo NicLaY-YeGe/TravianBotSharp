@@ -76,6 +76,20 @@ namespace MainCore.UI.Models.Validators
                     context.AddFailure("share-based training: a weight cannot be negative");
             });
 
+            // 2026-12-06: park troops before sleep / offline hours - a usable setting when the switch is on.
+            RuleFor(x => x).Custom((input, context) =>
+            {
+                if (!input.ParkTroopsEnable) return;
+                if (input.ParkTroopSlots.Get() == 0)
+                    context.AddFailure("park troops: tick at least one troop type");
+                if (input.ParkTroopsTargetX.Get() == 0 && input.ParkTroopsTargetY.Get() == 0)
+                    context.AddFailure("park troops: give the coordinate of the unoccupied oasis ((0|0) counts as not given)");
+                var leadMin = input.ParkTroopsLeadMinMinutes.Get();
+                var leadMax = input.ParkTroopsLeadMaxMinutes.Get();
+                if (leadMin < 1 || leadMin > leadMax)
+                    context.AddFailure($"park troops: the lead before sleep / offline hours ({leadMin}-{leadMax} min) should start at 1 or more and not end below the start");
+            });
+
             // 2026-10-27: per-troop rows (amount and interval).
             RuleFor(x => x).Custom((input, context) =>
             {

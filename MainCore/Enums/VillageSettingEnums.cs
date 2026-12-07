@@ -417,5 +417,17 @@
         // (numbering).
         FlexibleBuildOrderEnable,
         FlexibleBuildOrderWaitMinutes,
+
+        // 2026-12-06, user request: PARK troops before the bot goes away (ParkTroopsTask). ParkTroopsLeadMin/MaxMinutes before the
+        // Sleep task starts or before the account's offline hours begin (OnlineHoursMask), the troops of the ticked slots
+        // (ParkTroopsSlotsMask, bit slot-1, slots 1-10, same convention as DodgeTroopSlotsMask) are sent as a raid to the
+        // unoccupied oasis at (ParkTroopsTargetX|ParkTroopsTargetY) and walk home by themselves. (0|0) = not given. Appended
+        // last on purpose (numbering).
+        ParkTroopsEnable,
+        ParkTroopsSlotsMask,
+        ParkTroopsTargetX,
+        ParkTroopsTargetY,
+        ParkTroopsLeadMinMinutes,
+        ParkTroopsLeadMaxMinutes,
     }
 }

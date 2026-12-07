@@ -135,6 +135,14 @@ namespace MainCore.Services
                 {
                     taskManager.Add(cropOasisScanTask);
                 }
+
+                // 2026-12-06: park troops before the Sleep task / the offline hours (see ParkTroopsTask). Re-armed here
+                // after every login / Restart (TaskManager.Clear() wipes it, CLAUDE.md rule 6).
+                var parkTroopsTask = new ParkTroopsTask.Task(accountId, village);
+                if (parkTroopsTask.CanStart(context) && !taskManager.IsExist<ParkTroopsTask.Task>(accountId, village))
+                {
+                    taskManager.Add(parkTroopsTask);
+                }
             }
             var hasBuildJobVillagesSpec = new HasBuildJobVillagesSpec(accountId);
             var hasBuildJobVillages = context.Villages

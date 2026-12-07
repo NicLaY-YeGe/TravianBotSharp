@@ -117,6 +117,10 @@ namespace MainCore.Services
                     var overflowToHammerTaskHandler = scope.GetHandler<OverflowToHammerTask.Task>();
                     return await overflowToHammerTaskHandler.HandleAsync(overflowToHammerTask, cancellationToken);
 
+                case ParkTroopsTask.Task parkTroopsTask:
+                    var parkTroopsTaskHandler = scope.GetHandler<ParkTroopsTask.Task>();
+                    return await parkTroopsTaskHandler.HandleAsync(parkTroopsTask, cancellationToken);
+
                 case DodgeTroopTask.Task dodgeTroopTask:
                     var dodgeTroopTaskHandler = scope.GetHandler<DodgeTroopTask.Task>();
                     return await dodgeTroopTaskHandler.HandleAsync(dodgeTroopTask, cancellationToken);

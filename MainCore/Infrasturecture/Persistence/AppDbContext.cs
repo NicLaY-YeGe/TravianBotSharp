@@ -283,6 +283,12 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.TrainShareQueueMaxMinutes, 360 },
             {VillageSettingEnums.FlexibleBuildOrderEnable, 0 },
             {VillageSettingEnums.FlexibleBuildOrderWaitMinutes, 20 },
+            {VillageSettingEnums.ParkTroopsEnable, 0 },
+            {VillageSettingEnums.ParkTroopsSlotsMask, 0 },
+            {VillageSettingEnums.ParkTroopsTargetX, 0 },
+            {VillageSettingEnums.ParkTroopsTargetY, 0 },
+            {VillageSettingEnums.ParkTroopsLeadMinMinutes, 10 },
+            {VillageSettingEnums.ParkTroopsLeadMaxMinutes, 20 },
 
             {VillageSettingEnums.SmithyUpgradeEnable, 0 },
             {VillageSettingEnums.SmithyUpgradeTroopSlot, 1 },
