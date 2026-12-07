@@ -246,7 +246,7 @@ namespace MainCore.Tasks
             public static Outcome Failure(string reason, Result? hard) => new(OutcomeKind.Failed, reason, 0, null, hard);
         }
 
-        private static string Reasons(Result result)
+        private static string Reasons(FluentResults.ResultBase result)
         {
             var messages = result.Reasons.Select(x => x.Message).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
             return messages.Count == 0 ? "no reason given" : string.Join(" | ", messages);
