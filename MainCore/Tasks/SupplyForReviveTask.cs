@@ -144,7 +144,7 @@ namespace MainCore.Tasks
                     logger.Warning("No marketplace in {VillageId}, cannot supply {Target} for hero revival.", task.VillageId, task.TargetVillageId);
                     return Skip.Error.WithErrors(pageResult.Errors);
                 }
-                return Stop.Error.WithErrors(pageResult.Errors);
+                return SecondaryFailure.Defer(pageResult, cancellationToken, logger, $"Supply for revive in {task.VillageId}: could not open the Marketplace");
             }
 
             var freeMerchants = SendResourceParser.GetFreeMerchants(browser.Html);

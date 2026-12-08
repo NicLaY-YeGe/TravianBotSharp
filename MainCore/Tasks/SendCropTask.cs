@@ -121,7 +121,7 @@ namespace MainCore.Tasks
                     logger.Warning("No marketplace in this village, disabling it as a crop source.");
                     return Skip.Error.WithErrors(pageResult.Errors);
                 }
-                return Stop.Error.WithErrors(pageResult.Errors);
+                return SecondaryFailure.Defer(pageResult, cancellationToken, logger, $"Send crop in {task.VillageId}: could not open the Marketplace");
             }
 
             var freeMerchants = SendResourceParser.GetFreeMerchants(browser.Html);

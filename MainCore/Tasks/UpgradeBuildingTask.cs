@@ -168,7 +168,10 @@ namespace MainCore.Tasks
                             }
                         }
 
-                        return Stop.Error.WithErrors(result.Errors);
+                        // 2026-12-08 (rule 4): never pause the account for this. Look again later; the plan stays first in the list.
+                        task.ExecuteAt = DateTime.Now.AddMinutes(Random.Shared.Next(30, 46));
+                        logger.Warning("Upgrade building in {VillageId}: {Plan} costs more than the storage can hold and no storage upgrade could be queued - looking again at {Time:HH:mm}.", task.VillageId, plan.Type, task.ExecuteAt);
+                        return Skip.Error.WithErrors(result.Errors);
                     }
                     if (result.HasError<MissingResource>())
                     {

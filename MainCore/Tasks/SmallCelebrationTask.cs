@@ -50,7 +50,9 @@ namespace MainCore.Tasks
                     logger.Warning("No town hall in this village, disabling small celebration.");
                     return Skip.Error.WithErrors(pageResult.Errors);
                 }
-                return Stop.Error.WithErrors(pageResult.Errors);
+                if (!SecondaryFailure.MustPassThrough(pageResult, cancellationToken))
+                    await SetBusyUntil(task, saveVillageSettingCommand, Random.Shared.Next(10, 21) * 60, cancellationToken);
+                return SecondaryFailure.Defer(pageResult, cancellationToken, logger, $"Small celebration in {task.VillageId}: could not open the Town Hall");
             }
 
             // If a celebration is already running, remember when it finishes so we don't
@@ -66,7 +68,12 @@ namespace MainCore.Tasks
             }
 
             var result = await holdCelebrationCommand.HandleAsync(new(task.VillageId, HoldCelebrationCommand.SmallCelebration), cancellationToken);
-            if (result.IsFailed) return Stop.Error.WithErrors(result.Errors);
+            if (result.IsFailed)
+            {
+                if (!SecondaryFailure.MustPassThrough(result, cancellationToken))
+                    await SetBusyUntil(task, saveVillageSettingCommand, Random.Shared.Next(10, 21) * 60, cancellationToken);
+                return SecondaryFailure.Defer(result, cancellationToken, logger, $"Small celebration in {task.VillageId}: could not hold the celebration");
+            }
 
             // Never come back to this page before the game says something can have changed (repeatedly
             // hammering the same page looks bad even when each visit is harmless):

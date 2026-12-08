@@ -20,6 +20,14 @@ namespace MainCore.Services
             {
                 throw new BrowserException(ex.Message, ex);
             }
+            catch (System.TimeoutException ex)
+            {
+                // 2026-12-08 (CLAUDE.md rule 8): a Locator call that runs into its 30 s limit throws System.TimeoutException, which is NOT a
+                // PlaywrightException. It used to escape raw and paused the account ("Unexpected error", live 2026-11-04 02:48). The
+                // message carries the "timed out" marker of BrowserErrorRules, so AccountTaskBehavior treats it as transient (the browser
+                // is alive, the element is not there) instead of closing the browser.
+                throw new BrowserException(BrowserErrorRules.TimedOutPrefix + ex.Message, ex);
+            }
         }
 
         // 2026-10-28: reads that fail only because a navigation is in flight (BrowserErrorRules.IsTransient) are
@@ -50,6 +58,14 @@ namespace MainCore.Services
             catch (PlaywrightException ex)
             {
                 throw new BrowserException(ex.Message, ex);
+            }
+            catch (System.TimeoutException ex)
+            {
+                // 2026-12-08 (CLAUDE.md rule 8): a Locator call that runs into its 30 s limit throws System.TimeoutException, which is NOT a
+                // PlaywrightException. It used to escape raw and paused the account ("Unexpected error", live 2026-11-04 02:48). The
+                // message carries the "timed out" marker of BrowserErrorRules, so AccountTaskBehavior treats it as transient (the browser
+                // is alive, the element is not there) instead of closing the browser.
+                throw new BrowserException(BrowserErrorRules.TimedOutPrefix + ex.Message, ex);
             }
         }
     }

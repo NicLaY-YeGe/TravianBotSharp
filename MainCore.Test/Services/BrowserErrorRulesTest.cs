@@ -37,5 +37,18 @@ namespace MainCore.Test.Services
         {
             BrowserErrorRules.IsTransient("Target closed while the page is navigating").ShouldBeFalse();
         }
+
+        [Fact]
+        public void IsTransient_TrueForLocatorTimeout()
+        {
+            // 2026-12-08: SyncBridge turns System.TimeoutException into a BrowserException with this prefix.
+            BrowserErrorRules.IsTransient(BrowserErrorRules.TimedOutPrefix + "Timeout 30000ms exceeded.").ShouldBeTrue();
+        }
+
+        [Fact]
+        public void IsTransient_FalseWhenTimeoutMessageSaysTheBrowserIsGone()
+        {
+            BrowserErrorRules.IsTransient(BrowserErrorRules.TimedOutPrefix + "Target closed").ShouldBeFalse();
+        }
     }
 }

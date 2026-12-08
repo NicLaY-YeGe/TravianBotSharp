@@ -183,7 +183,7 @@ namespace MainCore.Tasks
                     logger.Warning("No marketplace in {VillageId}, cannot supply {Target} for settling.", task.VillageId, task.TargetVillageId);
                     return Skip.Error.WithErrors(pageResult.Errors);
                 }
-                return Stop.Error.WithErrors(pageResult.Errors);
+                return SecondaryFailure.Defer(pageResult, cancellationToken, logger, $"Supply for settle in {task.VillageId}: could not open the Marketplace");
             }
 
             var freeMerchants = SendResourceParser.GetFreeMerchants(browser.Html);

@@ -20,7 +20,12 @@ namespace MainCore.Services
             "execution context was destroyed",
             "frame was detached",
             "most likely because of a navigation",
+            TimedOutPrefix,
         ];
+
+        // 2026-12-08: SyncBridge turns a System.TimeoutException of a Locator call into a BrowserException that starts with this text
+        // (the browser is alive; the element or state did not show up in time). Treated as transient, bounded by MaxConsecutiveTransient.
+        public const string TimedOutPrefix = "Playwright call timed out: ";
 
         // Words that mean the browser really is gone win over a transient marker in the same message.
         private static readonly string[] GoneMarkers =
