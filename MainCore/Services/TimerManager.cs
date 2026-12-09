@@ -77,6 +77,11 @@ namespace MainCore.Services
             var taskQueue = _taskManager.GetTaskQueue(accountId);
 
             var status = taskQueue.Status;
+            if (status == StatusEnums.Paused)
+            {
+                HandleManualPause(accountId);
+                return;
+            }
             if (status != StatusEnums.Online) return;
             var tasks = taskQueue.Tasks;
             if (tasks.Count == 0) return;
@@ -208,10 +213,13 @@ namespace MainCore.Services
                     logger.Warning("There is something wrong. Bot is pausing. Last exception is");
                     logger.Error(ex, "{Message}", ex.Message);
 
+                    logger.Warning("Account paused: an unexpected error ended the task {TaskName} (see above). It stays paused until Resume is pressed.", task.Description);
                     await NotifyPaused(accountId, scope, $"Unexpected error: {ex.Message}");
                 }
 
-                _taskManager.SetStatus(accountId, StatusEnums.Paused);
+                // 2026-12-05: the Pause button's StopCurrentTask sets Paused itself and the view model arms the 30-minute
+                // auto-resume right after; a second SetStatus from here, landing after that, would clear it again.
+                if (_taskManager.GetStatus(accountId) != StatusEnums.Paused) _taskManager.SetStatus(accountId, StatusEnums.Paused);
             }
 
             if (poliResult.Result is not null)
@@ -222,8 +230,33 @@ namespace MainCore.Services
                     var message = string.Join(Environment.NewLine, result.Reasons.Select(e => e.Message));
                     if (!string.IsNullOrEmpty(message))
                     {
-                        logger.Warning("Task {TaskName} failed", task.Description, message);
-                        logger.Warning("{Message}", message);
+                        // 2026-11-17: a Skip that only carries planned-wait reasons ("Construction queue is full", a prerequisite
+                        // in the queue) is a wait, not a failure (35 pairs of warnings in 10 h).
+                        // 2026-12-07: a prerequisite that is already in the queue also returns a "missing" error for the same
+                        // building (PlannedWaitRules); that pair is a wait too.
+                        var plannedWait = result.HasError<Skip>()
+                            && result.Errors.OfType<NextExecuteError>().Any()
+                            && PlannedWaitRules.IsQuiet(result.Errors);
+                        // 2026-12-07: the Pause button stops the running task with Cancel; the account is already Paused then (and
+                        // ManualPauseMemory armed), so this is the user's own action, not a failure.
+                        var stoppedByPauseButton = !plannedWait
+                            && result.HasError<Cancel>()
+                            && !result.HasError<Stop>() && !result.HasError<Retry>()
+                            && _taskManager.GetStatus(accountId) == StatusEnums.Paused;
+                        if (plannedWait)
+                        {
+                            var reason = string.Join("; ", result.Errors.OfType<NextExecuteError>().Select(e => e.Message));
+                            logger.Information("Task {TaskName} waits: {Reason}", task.Description, reason);
+                        }
+                        else if (stoppedByPauseButton)
+                        {
+                            logger.Information("Task {TaskName} was stopped by the Pause button.", task.Description);
+                        }
+                        else
+                        {
+                            logger.Warning("Task {TaskName} failed", task.Description, message);
+                            logger.Warning("{Message}", message);
+                        }
                     }
 
                     if (result.HasError<BrowserClosed>())
@@ -239,6 +272,7 @@ namespace MainCore.Services
                     {
                         var filename = await browser.Screenshot();
                         logger.Information(messageTemplate: "Screenshot saved as {FileName}", filename);
+                        logger.Warning("Account paused: the task {TaskName} ended with {Kind}. It stays paused until Resume is pressed.", task.Description, result.HasError<Stop>() ? "Stop" : "Retry (after the retries)");
                         await NotifyPaused(accountId, scope, message);
                         _taskManager.SetStatus(accountId, StatusEnums.Paused);
                     }
@@ -254,8 +288,14 @@ namespace MainCore.Services
                             logger.Information("Schedule next run at {Time}", task.ExecuteAt.ToString("yyyy-MM-dd HH:mm:ss"));
                         }
                     }
+                    else if (result.HasError<Cancel>() && _taskManager.GetStatus(accountId) == StatusEnums.Paused)
+                    {
+                        // Already paused by the Pause button: nothing to add - a second SetStatus here would also clear the
+                        // 30-minute auto-resume that the button armed (ManualPauseMemory).
+                    }
                     else if (result.HasError<Cancel>())
                     {
+                        logger.Warning("Account paused: the task {TaskName} ended with Cancel. It stays paused until Resume is pressed.", task.Description);
                         await NotifyPaused(accountId, scope, message);
                         _taskManager.SetStatus(accountId, StatusEnums.Paused);
                     }
@@ -298,7 +338,13 @@ namespace MainCore.Services
         // so a dropped network surfaces here as "no working access yet" rather than a launch
         // failure - either way we just report false and let the caller back off and retry on
         // the next tick, no upper limit (2026-08-25).
-        private static async Task<bool> EnsureBrowserOpen(AccountId accountId, IServiceScope scope, IChromeBrowser browser, CancellationToken cancellationToken)
+        // 2026-11-14 (live 13:25-15:54: 6163 reopen attempts, one every 1.4 s, for 2.5 hours - the Playwright driver was dead
+        // and nothing told the user): the attempts now slow down after the third failure in a row (5 s more per attempt,
+        // 60 s at most) and the user gets ONE Telegram message after 10 failures in a row (NotifyOnPause) and another
+        // after 100.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, int> ReopenFailures = new();
+
+        private async Task<bool> EnsureBrowserOpen(AccountId accountId, IServiceScope scope, IChromeBrowser browser, CancellationToken cancellationToken)
         {
             var getAccessQuery = scope.ServiceProvider.GetRequiredService<GetValidAccessCommand.Handler>();
             var openBrowserCommand = scope.ServiceProvider.GetRequiredService<OpenBrowserCommand.Handler>();
@@ -315,12 +361,54 @@ namespace MainCore.Services
             {
                 await openBrowserCommand.HandleAsync(new(accountId, accessResult.Value), cancellationToken);
                 browser.Logger.Information("Browser was closed - reopened it automatically.");
+                ReopenFailures.TryRemove(accountId.Value, out _);
                 return true;
             }
             catch (Exception ex)
             {
-                browser.Logger.Warning("Could not reopen browser yet ({Message}), will keep trying.", ex.Message);
+                var failures = ReopenFailures.AddOrUpdate(accountId.Value, 1, (_, n) => n + 1);
+                browser.Logger.Warning(
+                    "Could not reopen browser yet ({Type}: {Message}{Inner}), attempt {Attempt} in a row, will keep trying.",
+                    ex.GetType().Name, FirstLineOf(ex.Message), ex.InnerException is null ? "" : $" <- {ex.InnerException.GetType().Name}: {FirstLineOf(ex.InnerException.Message)}", failures);
+
+                if (failures == 10 || failures == 100)
+                {
+                    await NotifyText(accountId, $"\u26A0 {accountId}: browser cannot be reopened ({failures} attempts in a row: {FirstLineOf(ex.Message)}). The bot is not working until it is restarted.");
+                }
+
+                if (failures > 3)
+                {
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 5 * (failures - 3))), cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // the pause button: the caller notices it on the next tick
+                    }
+                }
                 return false;
+            }
+        }
+
+        private static string FirstLineOf(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var index = text.IndexOfAny(['\r', '\n']);
+            return index < 0 ? text : text[..index];
+        }
+
+        private async Task NotifyText(AccountId accountId, string text)
+        {
+            try
+            {
+                var setting = _telegramNotifier.Get(accountId);
+                if (!setting.NotifyOnPause) return;
+                await _telegramNotifier.NotifyAsync(accountId, text);
+            }
+            catch
+            {
+                // notification is best-effort, never let it break the bot loop
             }
         }
 
@@ -345,6 +433,57 @@ namespace MainCore.Services
             }
         }
 
+        // 2026-12-05: while the account is Paused the loop still ticks; this is where a pause made with the Pause button is
+        // written to the account's log (it used to leave no line at all when no task was running) and, 30 minutes later,
+        // ended. Pauses caused by an error never have an entry (see ManualPauseMemory), so they are not touched here.
+        private void HandleManualPause(AccountId accountId)
+        {
+            if (!ManualPauseMemory.IsArmed(accountId)) return;
+
+            var now = DateTime.Now;
+            var due = ManualPauseMemory.IsDue(accountId, now);
+            var announce = ManualPauseMemory.TryTakeAnnouncement(accountId, out var resumeAt);
+            if (!due && !announce) return;
+
+            using var scope = _serviceScopeFactory.CreateScope(accountId);
+            var logger = scope.ServiceProvider.GetRequiredService<IChromeBrowser>().Logger;
+            if (announce && !due)
+            {
+                logger.Information("Account paused by the user (Pause button). It resumes by itself at {Time} ({Minutes} min); press Resume to continue earlier.", resumeAt.ToString("HH:mm:ss"), ManualPauseMemory.ResumeAfterMinutes);
+            }
+            if (due)
+            {
+                logger.Information("The manual pause is over ({Minutes} min) - resuming the account.", ManualPauseMemory.ResumeAfterMinutes);
+                _taskManager.SetStatus(accountId, StatusEnums.Online);
+            }
+        }
+
+        // The task that was running (if any) stays where it is; the queue is released and the account paused.
+        private void HandleLoopFailure(AccountId accountId, Exception ex)
+        {
+            if (ex is OperationCanceledException)
+            {
+                // the user's pause button reaching a call outside the pipeline
+                try { _taskManager.SetStatus(accountId, StatusEnums.Paused); } catch { /* best effort */ }
+                return;
+            }
+
+            CrashLog.Write($"TimerManager loop of account {accountId} failed", ex, closeLog: false);
+            try
+            {
+                var queue = _taskManager.GetTaskQueue(accountId);
+                foreach (var queued in queue.Tasks.Where(x => x.Stage == StageEnums.Executing)) queued.Stage = StageEnums.Waiting;
+                queue.IsExecuting = false;
+                queue.CancellationTokenSource = null;
+                _taskManager.SetStatus(accountId, StatusEnums.Paused);
+                _rxQueue.Enqueue(new TasksModified(accountId));
+            }
+            catch (Exception inner)
+            {
+                CrashLog.Write($"TimerManager could not release the queue of account {accountId}", inner, closeLog: false);
+            }
+        }
+
         public void Shutdown()
         {
             _isShutdown = true;
@@ -362,8 +501,23 @@ namespace MainCore.Services
                 timer.Elapsed += async (sender, e) =>
                 {
                     if (_isShutdown) return;
-                    await Execute(accountId);
-                    timer.Start();
+
+                    // 2026-11-14: this is an async event handler - an exception that left Execute (database, online-hours
+                    // check, a delay) used to end the account's loop for good or take the whole process down (CLAUDE.md
+                    // rule 19 area; TODO P2 "TimerManager.Start Elapsed handler has no try/catch"). Now it is written to
+                    // the log, the account is paused (so a permanent fault does not spin at 10 ticks/s) and the loop lives on.
+                    try
+                    {
+                        await Execute(accountId);
+                    }
+                    catch (Exception ex)
+                    {
+                        HandleLoopFailure(accountId, ex);
+                    }
+                    finally
+                    {
+                        if (!_isShutdown) timer.Start();
+                    }
                 };
 
                 _timers.Add(accountId, timer);
