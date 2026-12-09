@@ -79,7 +79,7 @@ namespace MainCore.Services
             var status = taskQueue.Status;
             if (status == StatusEnums.Paused)
             {
-                await HandleManualPause(accountId);
+                HandleManualPause(accountId);
                 return;
             }
             if (status != StatusEnums.Online) return;
@@ -436,7 +436,7 @@ namespace MainCore.Services
         // 2026-12-05: while the account is Paused the loop still ticks; this is where a pause made with the Pause button is
         // written to the account's log (it used to leave no line at all when no task was running) and, 30 minutes later,
         // ended. Pauses caused by an error never have an entry (see ManualPauseMemory), so they are not touched here.
-        private async Task HandleManualPause(AccountId accountId)
+        private void HandleManualPause(AccountId accountId)
         {
             if (!ManualPauseMemory.IsArmed(accountId)) return;
 

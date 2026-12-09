@@ -140,6 +140,10 @@
 
             // 2026-12-08 (capture): while the hero is away the Explore buttons are greyed out and the reason is the hero state line,
             // e.g. "Your hero is on its way back to the village Trak. Arrival in 00:06:01 at 08:34".
+            // Only while Explore really is greyed out: on a normal page the same block reads "Hero is currently in village X", which
+            // is no reason for anything (GetBlockedMessage_NormalPage_Null).
+            var explore = GetAdventureButton(doc);
+            if (explore is null || !IsExploreDisabled(explore)) return null;
             var state = doc.DocumentNode
                 .Descendants("div")
                 .FirstOrDefault(x => x.HasClass("heroState"));
