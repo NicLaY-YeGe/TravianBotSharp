@@ -183,6 +183,27 @@ namespace MainCore.Test.Commands.Features.ParkTroops
         }
 
         [Fact]
+        public void PickHoldMinutes_StaysInTheRangeAndAllowsZero()
+        {
+            for (var seed = 0; seed < 50; seed++)
+            {
+                ParkTroopsRules.PickHoldMinutes(30, 45, new Random(seed)).ShouldBeInRange(30, 45);
+            }
+            ParkTroopsRules.PickHoldMinutes(0, 0, new Random(1)).ShouldBe(0);
+            ParkTroopsRules.PickHoldMinutes(-5, -1, new Random(1)).ShouldBe(0);
+            ParkTroopsRules.PickHoldMinutes(20, 5, new Random(1)).ShouldBe(20);
+        }
+
+        [Fact]
+        public void OasisHoldUntil_ZeroHoldStartsAtTheSendTime()
+        {
+            var away = new DateTime(2026, 12, 6, 23, 0, 0);
+            // lead 15 -> send 22:45, hold 0 -> hold from 22:45
+            ParkTroopsRules.OasisHoldUntil(away, 15, 0, new DateTime(2026, 12, 6, 22, 44, 0)).ShouldBeNull();
+            ParkTroopsRules.OasisHoldUntil(away, 15, 0, new DateTime(2026, 12, 6, 22, 45, 0)).ShouldBe(away.AddMinutes(1));
+        }
+
+        [Fact]
         public void OasisHoldUntil_HoldsFromBeforeTheSendTimeUntilJustAfterAway()
         {
             var away = new DateTime(2026, 12, 6, 23, 0, 0);

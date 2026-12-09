@@ -88,6 +88,10 @@ namespace MainCore.UI.Models.Validators
                 var leadMax = input.ParkTroopsLeadMaxMinutes.Get();
                 if (leadMin < 1 || leadMin > leadMax)
                     context.AddFailure($"park troops: the lead before sleep / offline hours ({leadMin}-{leadMax} min) should start at 1 or more and not end below the start");
+                var holdMin = input.ParkTroopsOasisHoldMinMinutes.Get();
+                var holdMax = input.ParkTroopsOasisHoldMaxMinutes.Get();
+                if (holdMin < 0 || holdMin > holdMax)
+                    context.AddFailure($"park troops: the Oasis scout hold ({holdMin}-{holdMax} min before the send) should start at 0 or more and not end below the start");
             });
 
             // 2026-10-27: per-troop rows (amount and interval).

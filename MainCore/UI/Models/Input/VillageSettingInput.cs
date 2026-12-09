@@ -108,6 +108,8 @@ namespace MainCore.UI.Models.Input
         public AmountInputViewModel ParkTroopsTargetY { get; } = new();
         public AmountInputViewModel ParkTroopsLeadMinMinutes { get; } = new();
         public AmountInputViewModel ParkTroopsLeadMaxMinutes { get; } = new();
+        public AmountInputViewModel ParkTroopsOasisHoldMinMinutes { get; } = new();
+        public AmountInputViewModel ParkTroopsOasisHoldMaxMinutes { get; } = new();
 
         [Reactive]
         private bool _defendDonateEnable;
@@ -312,6 +314,8 @@ namespace MainCore.UI.Models.Input
             ParkTroopsTargetY.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsTargetY));
             ParkTroopsLeadMinMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsLeadMinMinutes));
             ParkTroopsLeadMaxMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsLeadMaxMinutes));
+            ParkTroopsOasisHoldMinMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsOasisHoldMinMinutes));
+            ParkTroopsOasisHoldMaxMinutes.Set(settings.GetValueOrDefault(VillageSettingEnums.ParkTroopsOasisHoldMaxMinutes));
 
             DefendDonateEnable = settings.GetValueOrDefault(VillageSettingEnums.DefendDonateEnable) == 1;
             DodgeRaidEnable = settings.GetValueOrDefault(VillageSettingEnums.DodgeRaidEnable) == 1;
@@ -453,6 +457,8 @@ namespace MainCore.UI.Models.Input
             var parkTroopsTargetY = ParkTroopsTargetY.Get();
             var parkTroopsLeadMinMinutes = Math.Max(ParkTroopsLeadMinMinutes.Get(), 1);
             var parkTroopsLeadMaxMinutes = Math.Max(ParkTroopsLeadMaxMinutes.Get(), parkTroopsLeadMinMinutes);
+            var parkTroopsOasisHoldMinMinutes = Math.Max(ParkTroopsOasisHoldMinMinutes.Get(), 0);
+            var parkTroopsOasisHoldMaxMinutes = Math.Max(ParkTroopsOasisHoldMaxMinutes.Get(), parkTroopsOasisHoldMinMinutes);
 
             var defendDonateEnable = DefendDonateEnable ? 1 : 0;
             var dodgeRaidEnable = DodgeRaidEnable ? 1 : 0;
@@ -578,6 +584,8 @@ namespace MainCore.UI.Models.Input
                 { VillageSettingEnums.ParkTroopsTargetY, parkTroopsTargetY },
                 { VillageSettingEnums.ParkTroopsLeadMinMinutes, parkTroopsLeadMinMinutes },
                 { VillageSettingEnums.ParkTroopsLeadMaxMinutes, parkTroopsLeadMaxMinutes },
+                { VillageSettingEnums.ParkTroopsOasisHoldMinMinutes, parkTroopsOasisHoldMinMinutes },
+                { VillageSettingEnums.ParkTroopsOasisHoldMaxMinutes, parkTroopsOasisHoldMaxMinutes },
 
                 { VillageSettingEnums.DefendDonateEnable, defendDonateEnable },
                 { VillageSettingEnums.DodgeRaidEnable, dodgeRaidEnable },

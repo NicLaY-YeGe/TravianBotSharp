@@ -429,5 +429,11 @@
         ParkTroopsTargetY,
         ParkTroopsLeadMinMinutes,
         ParkTroopsLeadMaxMinutes,
+
+        // 2026-12-09, user request: how long BEFORE the park send Oasis scout of the same village is held (random value between
+        // min and max per away moment, minutes before the send time; 0 = held only from the send time on). Defaults 30 / 45 =
+        // the former constants. Appended last on purpose (numbering).
+        ParkTroopsOasisHoldMinMinutes,
+        ParkTroopsOasisHoldMaxMinutes,
     }
 }

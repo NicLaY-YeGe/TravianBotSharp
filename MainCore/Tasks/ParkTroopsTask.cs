@@ -108,7 +108,9 @@ namespace MainCore.Tasks
                 var leadMin = context.ByName(villageId, VillageSettingEnums.ParkTroopsLeadMinMinutes);
                 var leadMax = context.ByName(villageId, VillageSettingEnums.ParkTroopsLeadMaxMinutes);
                 var lead = ParkTroopsRules.PickLeadMinutes(leadMin, leadMax, Random.Shared);
-                var hold = ParkTroopsRules.PickLeadMinutes(ParkTroopsRules.DefaultOasisHoldMinMinutes, ParkTroopsRules.DefaultOasisHoldMaxMinutes, Random.Shared);
+                var holdMin = context.ByName(villageId, VillageSettingEnums.ParkTroopsOasisHoldMinMinutes);
+                var holdMax = context.ByName(villageId, VillageSettingEnums.ParkTroopsOasisHoldMaxMinutes);
+                var hold = ParkTroopsRules.PickHoldMinutes(holdMin, holdMax, Random.Shared);
                 state = new ParkTroopsMemory.State(awayAt, lead, hold, 0, false);
                 ParkTroopsMemory.Set(villageId.Value, state);
                 logger.Information(

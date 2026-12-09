@@ -101,6 +101,15 @@ namespace MainCore.Commands.Features.ParkTroops
             return random.Next(min, max + 1);
         }
 
+        // 2026-12-09: one random Oasis-scout hold per away moment, from the village settings (ParkTroopsOasisHoldMin/MaxMinutes).
+        // Unlike the lead, 0 is allowed (= Oasis scout is held only from the send time on); a max below the min is lifted to it.
+        public static int PickHoldMinutes(int minMinutes, int maxMinutes, Random random)
+        {
+            var min = Math.Max(minMinutes, 0);
+            var max = Math.Max(maxMinutes, min);
+            return random.Next(min, max + 1);
+        }
+
         // Until when Oasis scout must stay quiet for this village, or null when it may run. The hold starts
         // holdMinutes before the send time (away - lead) and ends just after the away moment.
         public static DateTime? OasisHoldUntil(DateTime awayAt, int leadMinutes, int holdMinutes, DateTime now)

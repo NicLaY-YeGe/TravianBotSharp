@@ -93,6 +93,8 @@ namespace WPFUI.Views.Tabs.Villages
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsTargetY, v => v.ParkTroopsTargetY.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsLeadMinMinutes, v => v.ParkTroopsLeadMinMinutes.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsLeadMaxMinutes, v => v.ParkTroopsLeadMaxMinutes.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsOasisHoldMinMinutes, v => v.ParkTroopsOasisHoldMinMinutes.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.ParkTroopsOasisHoldMaxMinutes, v => v.ParkTroopsOasisHoldMaxMinutes.ViewModel).DisposeWith(d);
 
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoSettleEnable, v => v.AutoSettleEnable.IsChecked).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoApplyBuildTemplateEnable, v => v.AutoApplyBuildTemplateEnable.IsChecked).DisposeWith(d);
