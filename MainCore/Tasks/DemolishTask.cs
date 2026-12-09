@@ -77,11 +77,16 @@ namespace MainCore.Tasks
                     await Disable(task, saveVillageSettingCommand, cancellationToken);
                     return Skip.Error.WithErrors(pageResult.Errors);
                 }
-                return Stop.Error.WithErrors(pageResult.Errors);
+                if (!SecondaryFailure.MustPassThrough(pageResult, cancellationToken)) task.ExecuteAt = DateTime.Now.AddMinutes(Random.Shared.Next(10, 21));
+                return SecondaryFailure.Defer(pageResult, cancellationToken, logger, $"Demolish in {task.VillageId}: could not open the Main Building");
             }
 
             var result = await demolishCommand.HandleAsync(new(task.VillageId, location), cancellationToken);
-            if (result.IsFailed) return Stop.Error.WithErrors(result.Errors);
+            if (result.IsFailed)
+            {
+                if (!SecondaryFailure.MustPassThrough(result, cancellationToken)) task.ExecuteAt = DateTime.Now.AddMinutes(Random.Shared.Next(10, 21));
+                return SecondaryFailure.Defer(result, cancellationToken, logger, $"Demolish in {task.VillageId}: demolish step failed");
+            }
 
             return Result.Ok();
         }
