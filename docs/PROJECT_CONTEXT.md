@@ -73,6 +73,8 @@ CSV), Map Analysis tab (nearest villages from the server's `map.sql`; "Export CS
 
 Defence: see §6. Park troops (2026-12-06): troops of the ticked slots go to an unoccupied oasis shortly before Sleep / offline hours (section 7).
 
+Village order (2026-12-10): the Villages tab list and the Overview table share one sort choice (`VillageSortStore`, memory only; founding order = village id by default, A-Z, Z-A, coordinates, population). Population comes from the `/profile` page JSON (`ProfileVillagesParser`, `VillagePopulationStore`, `ReadVillagePopulationTask` / first step of "Read from game"); unknown population sorts last. Not built, not live.
+
 Overview: "Overview" tab with the state of all villages of the selected account at a glance (section 7, 2026-11-11), "Read from game" = `RefreshVillageOverviewTask`.
 
 Session: LoginTask, SleepTask (browser closed during sleep), WakeUpTask, Telegram notifier.

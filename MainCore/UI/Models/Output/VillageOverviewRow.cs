@@ -4,6 +4,7 @@ namespace MainCore.UI.Models.Output
     // loads that produce the same text compare equal and the grid is not rebuilt for nothing.
     public sealed record VillageOverviewRow(
         string Name,
+        string Population,
         string Wood,
         string Clay,
         string Iron,

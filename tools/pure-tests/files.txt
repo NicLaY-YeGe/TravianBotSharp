@@ -123,3 +123,8 @@ MainCore/Commands/Features/ParkTroops/ParkTroopsRules.cs
 MainCore/Commands/Features/ParkTroops/ParkTroopsMemory.cs
 MainCore.Test/Commands/Features/ParkTroops/ParkTroopsRulesTest.cs
 MainCore.Test/Commands/Features/ParkTroops/ParkTroopsMemoryTest.cs
+MainCore/Commands/Features/VillageSort/VillageSortRules.cs
+MainCore.Test/Commands/Features/VillageSort/VillageSortRulesTest.cs
+MainCore/Parsers/ProfileVillagesParser.cs
+MainCore.Test/Parsers/ProfileVillagesParserTest.cs
+MainCore/Commands/Features/VillageSort/VillagePopulationStore.cs

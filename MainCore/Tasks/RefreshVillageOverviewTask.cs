@@ -2,6 +2,7 @@ using MainCore.Commands.Features.DodgeTroop;
 using MainCore.Commands.Features.SendResource;
 using MainCore.Commands.Features.TrainTroop;
 using MainCore.Commands.Features.VillageOverview;
+using MainCore.Commands.Features.VillageSort;
 using MainCore.Tasks.Base;
 
 namespace MainCore.Tasks
@@ -57,6 +58,17 @@ namespace MainCore.Tasks
                 .OrderBy(x => x.Id)
                 .Select(x => new { x.Id, x.Name })
                 .ToList();
+
+            // 2026-12-10: the population of every village is on the profile page - one page, read before the villages
+            // (it feeds "Sort: population" and the Pop. column). A failure only costs that column.
+            var populationResult = await VillagePopulationReader.ReadAsync(browser, logger, cancellationToken);
+            if (populationResult.IsFailed)
+            {
+                if (cancellationToken.IsCancellationRequested) return Cancel.Error;
+                if (populationResult.HasError<BrowserClosed>()) return populationResult;
+                logger.Warning("Village overview: the population could not be read ({Reason}) - going on without it.",
+                    string.Join(" | ", populationResult.Errors.Select(x => x.Message).Where(x => !string.IsNullOrWhiteSpace(x))));
+            }
 
             var read = 0;
             foreach (var village in villages)

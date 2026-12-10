@@ -81,6 +81,10 @@ namespace MainCore.Services
                     var refreshVillageOverviewTaskHandler = scope.GetHandler<RefreshVillageOverviewTask.Task>();
                     return await refreshVillageOverviewTaskHandler.HandleAsync(refreshVillageOverviewTask, cancellationToken);
 
+                case ReadVillagePopulationTask.Task readVillagePopulationTask:
+                    var readVillagePopulationTaskHandler = scope.GetHandler<ReadVillagePopulationTask.Task>();
+                    return await readVillagePopulationTaskHandler.HandleAsync(readVillagePopulationTask, cancellationToken);
+
                 case BuyCropTask.Task buyCropTask:
                     var buyCropTaskHandler = scope.GetHandler<BuyCropTask.Task>();
                     return await buyCropTaskHandler.HandleAsync(buyCropTask, cancellationToken);

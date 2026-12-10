@@ -1,4 +1,5 @@
 using MainCore.Commands.Features.VillageOverview;
+using MainCore.Commands.Features.VillageSort;
 using MainCore.UI.Models.Output;
 using MainCore.UI.ViewModels.Abstract;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,14 +24,18 @@ namespace MainCore.UI.ViewModels.Tabs
 
         private readonly ICustomServiceScopeFactory _serviceScopeFactory;
         private readonly ITaskManager _taskManager;
+        private readonly VillageSortStore _sortStore;
+
+        public VillageSortStore SortStore => _sortStore;
 
         public ObservableCollection<VillageOverviewRow> Rows { get; } = new();
 
         [Reactive]
         private string _statusText = "";
 
-        public VillageOverviewViewModel(ICustomServiceScopeFactory serviceScopeFactory, ITaskManager taskManager)
+        public VillageOverviewViewModel(ICustomServiceScopeFactory serviceScopeFactory, ITaskManager taskManager, VillageSortStore sortStore)
         {
+            _sortStore = sortStore;
             _serviceScopeFactory = serviceScopeFactory;
             _taskManager = taskManager;
 
@@ -45,12 +50,31 @@ namespace MainCore.UI.ViewModels.Tabs
                 StatusText = $"{rows.Count} village(s), table updated {DateTime.Now:HH:mm:ss}.";
             });
 
+            // 2026-12-09: another sort order was picked (here or on the Villages tab) -> rebuild the table
+            this.WhenAnyValue(x => x.SortStore.SelectedIndex)
+                .Skip(1)
+                .Where(_ => IsActive && AccountId != AccountId.Empty)
+                .Do(_ => RequestPopulationRead())
+                .Select(_ => AccountId)
+                .ObserveOn(RxApp.TaskpoolScheduler)
+                .InvokeCommand(LoadRowsCommand);
+
             // keep the table fresh while it is on screen; InvokeCommand skips a tick while the previous load still runs
             Observable.Interval(TimeSpan.FromSeconds(15))
                 .Where(_ => IsActive && AccountId != AccountId.Empty)
                 .Select(_ => AccountId)
                 .ObserveOn(RxApp.TaskpoolScheduler)
                 .InvokeCommand(LoadRowsCommand);
+        }
+
+        // 2026-12-10: see VillageViewModel.RequestPopulationRead
+        private void RequestPopulationRead()
+        {
+            if (_sortStore.Mode != VillageSortMode.Population) return;
+            if (!VillagePopulationStore.NeedsRead(DateTime.Now)) return;
+            if (_taskManager.GetStatus(AccountId) != StatusEnums.Online) return;
+            if (_taskManager.IsExist<ReadVillagePopulationTask.Task>(AccountId)) return;
+            _taskManager.Add(new ReadVillagePopulationTask.Task(AccountId), first: true);
         }
 
         protected override async Task Load(AccountId accountId)
@@ -98,8 +122,9 @@ namespace MainCore.UI.ViewModels.Tabs
             var villages = context.Villages
                 .AsNoTracking()
                 .Where(x => x.AccountId == accountId.Value)
-                .OrderBy(x => x.Name)
                 .ToList();
+            // 2026-12-09: order chosen in the combo box (default: founding order = village id)
+            villages = VillageSortRules.Apply(villages, _sortStore.Mode, x => x.Id, x => x.Name, x => x.X, x => x.Y, x => VillagePopulationStore.Get(x.Id));
             var ids = villages.Select(x => x.Id).ToList();
 
             var storages = context.Storages
@@ -169,6 +194,7 @@ namespace MainCore.UI.ViewModels.Tabs
 
                 rows.Add(new VillageOverviewRow(
                     village.IsUnderAttack ? $"{village.Name} (UNDER ATTACK)" : village.Name,
+                    VillagePopulationStore.Has(village.Id) ? VillagePopulationStore.Get(village.Id).ToString() : VillageOverviewRules.Unknown,
                     storage is null ? VillageOverviewRules.Unknown : VillageOverviewRules.FormatStock(storage.Wood, storage.Warehouse),
                     storage is null ? VillageOverviewRules.Unknown : VillageOverviewRules.FormatStock(storage.Clay, storage.Warehouse),
                     storage is null ? VillageOverviewRules.Unknown : VillageOverviewRules.FormatStock(storage.Iron, storage.Warehouse),

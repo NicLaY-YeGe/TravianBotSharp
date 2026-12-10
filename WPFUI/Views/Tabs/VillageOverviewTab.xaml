@@ -18,6 +18,13 @@
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="ReadButton" Content="Read from game" ToolTip="Opens the Rally Point, Marketplace and the training buildings of every village (the account has to be online)." />
                 <Button x:Name="ReloadButton" Content="Reload table" Margin="10,0,0,0" />
+                <ComboBox x:Name="SortBox" Margin="10,0,0,0" MinWidth="170" ToolTip="Order of the villages (also used by the Villages tab)">
+                    <ComboBoxItem Content="Sort: founding order" />
+                    <ComboBoxItem Content="Sort: A-Z" />
+                    <ComboBoxItem Content="Sort: Z-A" />
+                    <ComboBoxItem Content="Sort: coordinates" />
+                    <ComboBoxItem Content="Sort: population (biggest first)" />
+                </ComboBox>
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="15,0,0,0" FontStyle="Italic" />
             </StackPanel>
         </Border>
@@ -46,6 +53,7 @@
                 </DataGrid.Resources>
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Village" Binding="{Binding Name}" ElementStyle="{StaticResource WrapText}" Width="130" />
+                    <DataGridTextColumn Header="Pop." Binding="{Binding Population}" ElementStyle="{StaticResource WrapText}" Width="55" />
                     <DataGridTextColumn Header="Wood" Binding="{Binding Wood}" ElementStyle="{StaticResource WrapText}" Width="100" />
                     <DataGridTextColumn Header="Clay" Binding="{Binding Clay}" ElementStyle="{StaticResource WrapText}" Width="100" />
                     <DataGridTextColumn Header="Iron" Binding="{Binding Iron}" ElementStyle="{StaticResource WrapText}" Width="100" />
