@@ -75,6 +75,26 @@ namespace MainCore.Parsers
             return null;
         }
 
+        // 2026-12-12: fallback for RecallTroopCommand. The coordinate match above was confirmed live only for
+        // "Raid unoccupied oasis (35|-5)". A target that is an oasis OWNED by another player (or any tile whose
+        // headline names the owner instead of printing the coordinate) may have a headline without "(x|y)", and
+        // Recall would then miss the 90 s window and the Dodge troops would fight there. Right after a Dodge send
+        // the Rally Point of that village holds exactly one movement that can still be cancelled (the cancel
+        // window is 90 s; older sends such as Park troops or Oasis scout have lost their button), so a SOLE
+        // abort button is taken as the Dodge movement. Two or more abort buttons are ambiguous: returns null.
+        public static HtmlNode? GetSoleOutgoingAbortButton(HtmlDocument doc)
+        {
+            var buttons = doc.DocumentNode
+                .Descendants("table")
+                .Where(x => x.GetAttributeValue("class", "").Contains("troop_details"))
+                .Select(t => t.Descendants("div").FirstOrDefault(x => x.GetAttributeValue("class", "") == "abort")
+                    ?.Descendants("button").FirstOrDefault())
+                .Where(b => b is not null)
+                .ToList();
+
+            return buttons.Count == 1 ? buttons[0] : null;
+        }
+
         // Diagnostics for RecallTroopCommand: the normalised headline of every outgoing movement
         // on the page, so a miss can be explained from the log alone.
         public static List<string> GetOutgoingMovementHeadlines(HtmlDocument doc)

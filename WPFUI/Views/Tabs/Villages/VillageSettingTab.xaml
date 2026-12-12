@@ -494,7 +494,7 @@
                             </StackPanel>
                         </Expander.Header>
                         <StackPanel Margin="24,4,0,4">
-                            <CheckBox x:Name="ParkTroopsEnable" Content="Park: send the checked troop types to an unoccupied oasis shortly before the bot goes to sleep or its offline hours start">
+                            <CheckBox x:Name="ParkTroopsEnable" Content="Park: send the checked troop types to an oasis (also one owned by another player) shortly before the bot goes to sleep or its offline hours start">
                                 <CheckBox.ToolTip>
                                     <TextBlock TextWrapping="Wrap" MaxWidth="420" Text="Shortly before the Sleep task starts, or before the first offline hour of the account's online hours, the troops of the checked types that are at home are sent as a raid to the oasis below and come home by themselves (they are never recalled). Use an UNOCCUPIED oasis without animals. The village stands empty while the bot is away, so pick an oasis far enough that the trip lasts as long as the sleep." />
                                 </CheckBox.ToolTip>

@@ -83,7 +83,7 @@ namespace MainCore.UI.Models.Validators
                 if (input.ParkTroopSlots.Get() == 0)
                     context.AddFailure("park troops: tick at least one troop type");
                 if (input.ParkTroopsTargetX.Get() == 0 && input.ParkTroopsTargetY.Get() == 0)
-                    context.AddFailure("park troops: give the coordinate of the unoccupied oasis ((0|0) counts as not given)");
+                    context.AddFailure("park troops: give the coordinate of the oasis ((0|0) counts as not given)");
                 var leadMin = input.ParkTroopsLeadMinMinutes.Get();
                 var leadMax = input.ParkTroopsLeadMaxMinutes.Get();
                 if (leadMin < 1 || leadMin > leadMax)

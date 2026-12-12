@@ -55,6 +55,40 @@ namespace MainCore.Test.Parsers
             MainCore.Parsers.RallyPointOverviewParser.GetOutgoingAttackAbortButton(_html, 1, 1).ShouldBeNull();
         }
 
+        private static string Row(string headline, string? abort) =>
+            "<table class=\"troop_details\"><thead><tr><td class=\"troopHeadline\">" + headline + "</td></tr></thead>"
+            + (abort is null ? "" : "<tbody><tr><td><div class=\"abort\"><button onclick=\"" + abort + "\"></button></div></td></tr></tbody>")
+            + "</table>";
+
+        // 2026-12-12: a headline of an oasis owned by another player need not carry the coordinate.
+        [Fact]
+        public void GetSoleOutgoingAbortButton_OneCancellableMovement_IsTaken()
+        {
+            _html.LoadHtml("<html><body>" + Row("Attack on Oasis of Player", "recall=1") + Row("Raid unoccupied oasis (41|14)", null) + "</body></html>");
+
+            var button = MainCore.Parsers.RallyPointOverviewParser.GetSoleOutgoingAbortButton(_html);
+
+            button.ShouldNotBeNull();
+            button!.GetAttributeValue("onclick", "").ShouldBe("recall=1");
+            MainCore.Parsers.RallyPointOverviewParser.GetOutgoingAttackAbortButton(_html, 35, -5).ShouldBeNull();
+        }
+
+        [Fact]
+        public void GetSoleOutgoingAbortButton_TwoCancellableMovements_IsAmbiguous()
+        {
+            _html.LoadHtml("<html><body>" + Row("Attack A", "recall=1") + Row("Attack B", "recall=2") + "</body></html>");
+
+            MainCore.Parsers.RallyPointOverviewParser.GetSoleOutgoingAbortButton(_html).ShouldBeNull();
+        }
+
+        [Fact]
+        public void GetSoleOutgoingAbortButton_NoCancellableMovement_ReturnsNull()
+        {
+            _html.LoadHtml("<html><body>" + Row("Raid unoccupied oasis (41|14)", null) + "</body></html>");
+
+            MainCore.Parsers.RallyPointOverviewParser.GetSoleOutgoingAbortButton(_html).ShouldBeNull();
+        }
+
         [Fact]
         public void GetOutgoingMovementHeadlines_AreReadableForTheLog()
         {

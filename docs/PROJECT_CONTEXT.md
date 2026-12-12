@@ -254,3 +254,6 @@ and row editing; combat-decision Stage B; unscoped village lookups; dead `SendRe
 
 ## 2026-12-08 addendum: secondary-task failures and locator timeouts
 `MainCore/Errors/SecondaryFailure.Defer` is the one way a secondary task answers "a page could not be opened / a step failed": Warning + `Skip` (user pause and `BrowserClosed` pass through). It replaced the `Stop.Error` returns of Send crop, Supply from hammer / for revive / for settle, Hero revive (NPC step), Small celebration, Demolish and the StorageLimit path of Upgrade building. `SyncBridge.Run` converts a `System.TimeoutException` into a `BrowserException` starting with `BrowserErrorRules.TimedOutPrefix`, which `IsTransient` accepts (skip + read again, bounded by `MaxConsecutiveTransient`, no browser close). Park troops was seen working live on 2026-12-08 (send 16 min before the offline hour); the return of the troops is not yet confirmed. Not built, not live.
+
+## 2026-12-12 addendum: owned target oasis
+Dodge / Park troops / Defend never check who owns the target oasis. Recall finds the cancel button by the coordinate in the headline (`GetOutgoingAttackAbortButton`, confirmed live for "Raid unoccupied oasis"); if no headline names it, `GetSoleOutgoingAbortButton` takes the only cancellable movement (Warning logged). Not built, not live.
