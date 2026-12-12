@@ -230,7 +230,7 @@ namespace MainCore.Tasks
                         continue;
                     }
 
-                    amount = emptyAmounts[troopSlot];
+                    amount = (int)emptyAmounts[troopSlot]; // never above the rolled int amount
 
                     logger.Information(
                         "Oasis scout: sent {Amount} troops (slot {Slot}) to empty oasis ({X}|{Y}), {Distance} fields away.",
@@ -349,7 +349,7 @@ namespace MainCore.Tasks
                         continue;
                     }
 
-                    animalAmount = animalAmounts[animalTroopSlot];
+                    animalAmount = (int)animalAmounts[animalTroopSlot]; // never above the rolled int amount
 
                     logger.Information(
                         "Oasis scout: sent {Amount} troops (slot {Slot}) to oasis with animals ({X}|{Y}) - estimated animal power {AnimalPower}, {Distance} fields away.",
