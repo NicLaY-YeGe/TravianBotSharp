@@ -1,4 +1,5 @@
-﻿using MainCore.UI.Models.Output;
+﻿using MainCore.Commands.Features.VillageSort;
+using MainCore.UI.Models.Output;
 using MainCore.UI.Stores;
 using MainCore.UI.ViewModels.Abstract;
 using MainCore.UI.ViewModels.UserControls;
@@ -18,8 +19,12 @@ namespace MainCore.UI.ViewModels.Tabs
 
         public VillageTabStore VillageTabStore => _villageTabStore;
 
-        public VillageViewModel(VillageTabStore villageTabStore, IDialogService dialogService, ICustomServiceScopeFactory serviceScopeFactory, IRxQueue rxQueue, ITaskManager taskManager)
+        private readonly VillageSortStore _sortStore;
+        public VillageSortStore SortStore => _sortStore;
+
+        public VillageViewModel(VillageTabStore villageTabStore, IDialogService dialogService, ICustomServiceScopeFactory serviceScopeFactory, IRxQueue rxQueue, ITaskManager taskManager, VillageSortStore sortStore)
         {
+            _sortStore = sortStore;
             _villageTabStore = villageTabStore;
             _dialogService = dialogService;
             _serviceScopeFactory = serviceScopeFactory;
@@ -36,6 +41,15 @@ namespace MainCore.UI.ViewModels.Tabs
 
             LoadVillageCommand.Subscribe(Villages.Load);
 
+            // 2026-12-09: another sort order was picked (here or on the Overview tab) -> rebuild the list
+            this.WhenAnyValue(x => x.SortStore.SelectedIndex)
+                .Skip(1)
+                .Where(_ => IsActive && AccountId != AccountId.Empty)
+                .Do(_ => RequestPopulationRead())
+                .Select(_ => AccountId)
+                .ObserveOn(RxApp.TaskpoolScheduler)
+                .InvokeCommand(LoadVillageCommand);
+
             rxQueue.GetObservable<VillagesModified>()
                 .InvokeCommand(VillagesModifiedCommand);
 
@@ -45,6 +59,17 @@ namespace MainCore.UI.ViewModels.Tabs
                 .Throttle(TimeSpan.FromMilliseconds(1000), RxApp.TaskpoolScheduler)
                 .ObserveOn(RxApp.TaskpoolScheduler)
                 .InvokeCommand(LoadVillageCommand);
+        }
+
+        // 2026-12-10: "Sort: population" needs the numbers; when they are missing or older than 3 h and the account is online,
+        // the one-page read is queued at the front (a failed read only leaves the old numbers).
+        private void RequestPopulationRead()
+        {
+            if (_sortStore.Mode != VillageSortMode.Population) return;
+            if (!VillagePopulationStore.NeedsRead(DateTime.Now)) return;
+            if (_taskManager.GetStatus(AccountId) != StatusEnums.Online) return;
+            if (_taskManager.IsExist<ReadVillagePopulationTask.Task>(AccountId)) return;
+            _taskManager.Add(new ReadVillagePopulationTask.Task(AccountId), first: true);
         }
 
         [ReactiveCommand]
@@ -116,13 +141,18 @@ namespace MainCore.UI.ViewModels.Tabs
         {
             using var scope = _serviceScopeFactory.CreateScope(AccountId);
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var items = context.Villages
+            var villages = context.Villages
                 .Where(x => x.AccountId == accountId.Value)
-                .OrderBy(x => x.Name)
+                .Select(x => new { x.Id, x.Name, x.X, x.Y })
+                .ToList();
+            // 2026-12-09: order chosen in the combo box (default: founding order = village id)
+            var items = VillageSortRules.Apply(villages, _sortStore.Mode, x => x.Id, x => x.Name, x => x.X, x => x.Y, x => VillagePopulationStore.Get(x.Id))
                 .Select(x => new ListBoxItem()
                 {
                     Id = x.Id,
-                    Content = $"{x.Name}{Environment.NewLine}({x.X}|{x.Y})",
+                    Content = VillagePopulationStore.Has(x.Id)
+                        ? $"{x.Name}{Environment.NewLine}({x.X}|{x.Y})  pop {VillagePopulationStore.Get(x.Id)}"
+                        : $"{x.Name}{Environment.NewLine}({x.X}|{x.Y})",
                 })
                 .ToList();
             return items;
