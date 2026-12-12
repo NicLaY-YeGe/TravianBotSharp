@@ -49,6 +49,9 @@ namespace MainCore.Tasks
     // all") and sends a Telegram notification (if NotifyOnPause is enabled) - see
     // PauseWholeListAndNotify below. Only the raid list feature is paused, not the whole bot.
     //
+    // 2026-11-11 UPDATE: the shortage paragraph above is superseded - a shortage now defers only the row that found it
+    // (8-14 min) and the whole list is paused only after 6 shortages in a row for that row; see RaidListShortageRules.
+    //
     // 2026-09-20 UPDATE 2: the "no village at these coordinates" case above no longer deletes the
     // row nor stops the bot - it marks the row IsDeadTarget (inactive) and carries on; see the
     // dead-target check in HandleAsync.
@@ -135,6 +138,21 @@ namespace MainCore.Tasks
                 return Skip.Error;
             }
 
+            // 2026-12-12, user request (same as Oasis scout since 2026-12-07): the troops of "Park troops" must leave together, so
+            // this village's raids are held from the same hold time (ParkTroopsOasisHoldMin/MaxMinutes) before the park send until
+            // the bot is away. The row takes its next time after the hold (ExecuteAt moves first, rule 16); no page is opened.
+            var parkHoldUntil = MainCore.Commands.Features.ParkTroops.ParkTroopsMemory.OasisHoldUntil(task.VillageId.Value, DateTime.Now);
+            if (parkHoldUntil is { } holdUntil)
+            {
+                var afterHold = holdUntil.AddSeconds(Random.Shared.Next(5, 60));
+                entry.NextExecuteAt = afterHold;
+                context.SaveChanges();
+                task.ExecuteAt = afterHold;
+
+                return Skip.Error.WithError(new PlannedWaitError(
+                    $"Raid list: village {task.VillageId} -> ({entry.TargetX}|{entry.TargetY}) held for Park troops (troops must be at home), looking again at {afterHold:HH:mm:ss}."));
+            }
+
             // Account-wide gate check - see class-level comment. Deliberately done BEFORE
             // navigating to the Send Troops page at all: if this row is going to be deferred
             // anyway, there's no reason to load a page and burn browser activity for it.
@@ -155,11 +173,9 @@ namespace MainCore.Tasks
 
                     task.ExecuteAt = slot;
 
-                    logger.Information(
-                        "Raid list: village {VillageId} -> ({X}|{Y}) is due, but another row already claimed the next send slot - queued at {Slot} (gate {GateTime}).",
-                        task.VillageId, entry.TargetX, entry.TargetY, slot, gateTime);
-
-                    return Skip.Error;
+                    // 2026-12-12: a planned wait, not a failed task (34 "failed / Bot skip this task" warning pairs in 10 h).
+                    return Skip.Error.WithError(new PlannedWaitError(
+                        $"Raid list: village {task.VillageId} -> ({entry.TargetX}|{entry.TargetY}) is due, but another row already claimed the next send slot - queued at {slot} (gate {gateTime})."));
                 }
             }
 
@@ -208,11 +224,8 @@ namespace MainCore.Tasks
                     {
                         var nextAt = RescheduleNext(task, entry, context);
 
-                        logger.Information(
-                            "Raid list: village {VillageId} -> ({X}|{Y}) skipped this cycle - estimated attack {Ours} vs estimated defense {Theirs} (garrison scouted {CapturedAt}); next try {NextAt}.",
-                            task.VillageId, entry.TargetX, entry.TargetY, ourAttackPoints, theirDefensePoints, garrison.CapturedAt, nextAt);
-
-                        return Skip.Error;
+                        return Skip.Error.WithError(new PlannedWaitError(
+                            $"Raid list: village {task.VillageId} -> ({entry.TargetX}|{entry.TargetY}) skipped this cycle - estimated attack {ourAttackPoints} vs estimated defense {theirDefensePoints} (garrison scouted {garrison.CapturedAt}); next try {nextAt}."));
                     }
                 }
             }
@@ -230,8 +243,8 @@ namespace MainCore.Tasks
                 if (available < amount)
                 {
                     var reason = $"village {task.VillageId} doesn't have enough troops in slot {slot} (needs {amount}, has {available})";
-                    await PauseWholeListAndNotify(task, context, taskManager, telegramNotifier, logger, reason, cancellationToken);
-                    return Skip.Error;
+                    var wait = await DeferRowOrPauseList(task, entry, context, taskManager, telegramNotifier, logger, reason, cancellationToken);
+                    return wait is null ? Skip.Error : Skip.Error.WithError(new PlannedWaitError(wait));
                 }
             }
 
@@ -242,8 +255,8 @@ namespace MainCore.Tasks
                 if (heroAvailable < 1)
                 {
                     var reason = $"hero requested for village {task.VillageId} but not available";
-                    await PauseWholeListAndNotify(task, context, taskManager, telegramNotifier, logger, reason, cancellationToken);
-                    return Skip.Error;
+                    var wait = await DeferRowOrPauseList(task, entry, context, taskManager, telegramNotifier, logger, reason, cancellationToken);
+                    return wait is null ? Skip.Error : Skip.Error.WithError(new PlannedWaitError(wait));
                 }
             }
 
@@ -281,6 +294,8 @@ namespace MainCore.Tasks
 
                 return Result.Fail(sendResult.Errors);
             }
+
+            RaidListShortageRules.Reset(task.EntryId.Value);
 
             var nextExecuteAt = RescheduleNext(task, entry, context);
             var gateAdvancedTo = AdvanceGlobalSendGate(context, task.AccountId);
@@ -378,6 +393,37 @@ namespace MainCore.Tasks
 
         private static DateTime FromGateSeconds(int seconds) => DateTimeOffset.FromUnixTimeSeconds(GateEpoch.ToUnixTimeSeconds() + seconds).LocalDateTime;
 
+        // 2026-11-11: a shortage of troops (or of the hero) defers only THIS row by a few minutes; only a shortage that
+        // keeps coming back (RaidListShortageRules.MaxConsecutiveBeforePause times in a row for the row) pauses the whole
+        // list and sends the Telegram message. The row stays in the queue because ExecuteAt is changed (the persisted
+        // NextExecuteAt follows, so a restart keeps the wait).
+        // Returns the "this row waits" text for the caller's PlannedWaitError (TimerManager logs it as Information), or null
+        // when the whole list was paused (that path logs its own Warning).
+        private static async System.Threading.Tasks.Task<string?> DeferRowOrPauseList(
+            Task task,
+            RaidListEntry entry,
+            AppDbContext context,
+            ITaskManager taskManager,
+            ITelegramNotifier telegramNotifier,
+            ILogger logger,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            var streak = RaidListShortageRules.RecordShortage(task.EntryId.Value);
+            if (RaidListShortageRules.ShouldPauseList(streak))
+            {
+                await PauseWholeListAndNotify(task, context, taskManager, telegramNotifier, logger, $"{reason} - still short after {streak} tries in a row", cancellationToken);
+                return null;
+            }
+
+            var next = RaidListShortageRules.NextTry(DateTime.Now, Random.Shared);
+            entry.NextExecuteAt = next;
+            context.SaveChanges();
+            task.ExecuteAt = next;
+
+            return $"Raid list: {reason} - this row ({entry.TargetX}|{entry.TargetY}) waits until {next:HH:mm:ss} (try {streak} of {RaidListShortageRules.MaxConsecutiveBeforePause}; the whole list is paused only if it stays short).";
+        }
+
         // 2026-08-25, user request: running out of troops for a raid isn't itself a ban risk (it
         // was previously just a silent per-row skip+reschedule - see the class-level comment,
         // now stale on this point), but the user wants to be alerted rather than have the bot
@@ -405,6 +451,7 @@ namespace MainCore.Tasks
             foreach (var entry in entries)
             {
                 entry.IsActive = false;
+                RaidListShortageRules.Reset(entry.Id);
 
                 var queuedTask = taskManager.GetTaskList(task.AccountId)
                     .OfType<Task>()
