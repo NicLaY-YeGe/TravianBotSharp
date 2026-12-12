@@ -9,6 +9,16 @@ namespace MainCore.Commands.Features.OasisScout
         public const int EmptyRunMinMinutes = 30;
         public const int EmptyRunJitterMaxMinutes = 10;
 
+        // 2026-12-12 (live log: 39 of 42 troop sends failed with "needs 324-438, has 65-237"): Raid list uses the same slot, so
+        // fewer troops are home than the random amount. Send what is at home when that is still at least the configured
+        // minimum; 0 = too few, nothing is sent (and the caller stops asking for this slot in the same run).
+        public static long TroopsToSend(long wanted, long floor, long available)
+        {
+            if (wanted <= 0 || available <= 0) return 0;
+            if (available >= wanted) return wanted;
+            return available >= Math.Max(floor, 1) ? available : 0;
+        }
+
         public static DateTime ParkEmptyRun(DateTime now, DateTime scheduled, int jitterMinutes)
         {
             var jitter = Math.Clamp(jitterMinutes, 0, EmptyRunJitterMaxMinutes);

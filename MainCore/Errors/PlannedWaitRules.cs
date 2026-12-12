@@ -25,6 +25,7 @@ namespace MainCore.Errors
 
             return reasons.All(x =>
                 x is NextExecuteError
+                or PlannedWaitError
                 or MissingResource
                 or NoAffordableBuildError
                 or NoAdventureError

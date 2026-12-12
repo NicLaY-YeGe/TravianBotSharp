@@ -517,12 +517,12 @@
                                 <uc:AmountInputUc x:Name="ParkTroopsTargetY" Text="Oasis Y" Unit="" />
                                 <uc:AmountInputUc x:Name="ParkTroopsLeadMinMinutes" Text="Send at the earliest this many minutes before" Unit="min" />
                                 <uc:AmountInputUc x:Name="ParkTroopsLeadMaxMinutes" Text="Send at the latest this many minutes before" Unit="min" />
-                                <uc:AmountInputUc x:Name="ParkTroopsOasisHoldMinMinutes" Text="Stop Oasis scout at the earliest this many minutes before the send" Unit="min">
+                                <uc:AmountInputUc x:Name="ParkTroopsOasisHoldMinMinutes" Text="Stop Oasis scout and Raid list at the earliest this many minutes before the send" Unit="min">
                                     <uc:AmountInputUc.ToolTip>
-                                        <TextBlock TextWrapping="Wrap" MaxWidth="420" Text="Oasis scout of this village sends troops and the hero out for hours. So that the parked troops can leave together, Oasis scout stops this many minutes BEFORE the park send time (a random value between the earliest and the latest, picked once per away moment) and stays stopped until the bot is away. 0 = stop only at the send time." />
+                                        <TextBlock TextWrapping="Wrap" MaxWidth="420" Text="Oasis scout and the Raid list rows of this village send troops (and the hero) out. So that the parked troops can leave together, both stop this many minutes BEFORE the park send time (a random value between the earliest and the latest, picked once per away moment) and stays stopped until the bot is away. 0 = stop only at the send time." />
                                     </uc:AmountInputUc.ToolTip>
                                 </uc:AmountInputUc>
-                                <uc:AmountInputUc x:Name="ParkTroopsOasisHoldMaxMinutes" Text="Stop Oasis scout at the latest this many minutes before the send" Unit="min" />
+                                <uc:AmountInputUc x:Name="ParkTroopsOasisHoldMaxMinutes" Text="Stop Oasis scout and Raid list at the latest this many minutes before the send" Unit="min" />
                             </StackPanel>
                         </StackPanel>
                     </Expander>

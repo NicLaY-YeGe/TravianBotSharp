@@ -159,9 +159,22 @@ namespace MainCore.Tasks
             var heroAway = false;
             var heroPowerUnreadable = false;
 
+            // 2026-12-12: troop slots found too short this run (Raid list / Park troops use the same troops). No further page
+            // visit is made for a short slot; when nothing else can be sent either, the run ends.
+            var shortSlots = new HashSet<int>();
+
             foreach (var (x, y, distance) in coordinates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                if (shortSlots.Count > 0
+                    && (troopSlot <= 0 || maxTroops <= 0 || shortSlots.Contains(troopSlot))
+                    && (!animalTroopsConfigured || shortSlots.Contains(animalTroopSlot))
+                    && (heroAway || heroPowerUnreadable))
+                {
+                    logger.Information("Oasis scout in {VillageId}: the troops at home are used up (slot {Slots}) and the hero is not available - ending this run, the other oases wait for the next one.", villageId, string.Join(",", shortSlots));
+                    break;
+                }
 
                 var tileResult = await toMapTileCommand.HandleAsync(new(x, y), cancellationToken);
                 if (tileResult.IsFailed)
@@ -191,20 +204,33 @@ namespace MainCore.Tasks
                         continue;
                     }
 
+                    if (shortSlots.Contains(troopSlot)) continue;
+
                     var amount = minTroops >= maxTroops ? Math.Max(0, minTroops) : Random.Shared.Next(Math.Max(0, minTroops), maxTroops + 1);
                     if (amount <= 0) continue;
 
+                    var emptyAmounts = new Dictionary<int, long> { [troopSlot] = amount };
                     var sendResult = await SendToOasis(
-                        villageId, x, y, new Dictionary<int, long> { [troopSlot] = amount }, false,
+                        villageId, x, y, emptyAmounts, new Dictionary<int, long> { [troopSlot] = minTroops }, false,
                         toSendTroopsPageCommand, sendTroopsCommand, browser, cancellationToken);
 
                     if (sendResult.IsFailed)
                     {
+                        var reason = DescribeFailure(sendResult);
+                        if (reason.Contains(NotEnoughTroopsText, StringComparison.OrdinalIgnoreCase))
+                        {
+                            shortSlots.Add(troopSlot);
+                            logger.Information("Oasis scout: troops short for empty oasis ({X}|{Y}) - {Error}. No more sends from slot {Slot} this run.", x, y, reason, troopSlot);
+                            continue;
+                        }
+
                         logger.Warning(
                             "Oasis scout: sending {Amount} troops (slot {Slot}) to empty oasis ({X}|{Y}) failed - {Error}",
-                            amount, troopSlot, x, y, DescribeFailure(sendResult));
+                            amount, troopSlot, x, y, reason);
                         continue;
                     }
+
+                    amount = emptyAmounts[troopSlot];
 
                     logger.Information(
                         "Oasis scout: sent {Amount} troops (slot {Slot}) to empty oasis ({X}|{Y}), {Distance} fields away.",
@@ -252,7 +278,7 @@ namespace MainCore.Tasks
                             else
                             {
                                 var heroResult = await SendToOasis(
-                                    villageId, x, y, new Dictionary<int, long>(), true,
+                                    villageId, x, y, new Dictionary<int, long>(), new Dictionary<int, long>(), true,
                                     toSendTroopsPageCommand, sendTroopsCommand, browser, cancellationToken);
 
                                 if (heroResult.IsFailed)
@@ -300,18 +326,30 @@ namespace MainCore.Tasks
                         ? Math.Max(0, animalMinTroops)
                         : Random.Shared.Next(Math.Max(0, animalMinTroops), animalMaxTroops + 1);
                     if (animalAmount <= 0) continue;
+                    if (shortSlots.Contains(animalTroopSlot)) continue;
 
+                    var animalAmounts = new Dictionary<int, long> { [animalTroopSlot] = animalAmount };
                     var troopResult = await SendToOasis(
-                        villageId, x, y, new Dictionary<int, long> { [animalTroopSlot] = animalAmount }, false,
+                        villageId, x, y, animalAmounts, new Dictionary<int, long> { [animalTroopSlot] = animalMinTroops }, false,
                         toSendTroopsPageCommand, sendTroopsCommand, browser, cancellationToken);
 
                     if (troopResult.IsFailed)
                     {
+                        var reason = DescribeFailure(troopResult);
+                        if (reason.Contains(NotEnoughTroopsText, StringComparison.OrdinalIgnoreCase))
+                        {
+                            shortSlots.Add(animalTroopSlot);
+                            logger.Information("Oasis scout: troops short for oasis with animals ({X}|{Y}) - {Error}. No more sends from slot {Slot} this run.", x, y, reason, animalTroopSlot);
+                            continue;
+                        }
+
                         logger.Warning(
                             "Oasis scout: sending {Amount} troops (slot {Slot}) to oasis with animals ({X}|{Y}) failed - {Error}",
-                            animalAmount, animalTroopSlot, x, y, DescribeFailure(troopResult));
+                            animalAmount, animalTroopSlot, x, y, reason);
                         continue;
                     }
+
+                    animalAmount = animalAmounts[animalTroopSlot];
 
                     logger.Information(
                         "Oasis scout: sent {Amount} troops (slot {Slot}) to oasis with animals ({X}|{Y}) - estimated animal power {AnimalPower}, {Distance} fields away.",
@@ -326,6 +364,7 @@ namespace MainCore.Tasks
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> DumpedVillages = new();
 
         private const string HeroUnavailableText = "hero not available";
+        private const string NotEnoughTroopsText = "not enough troops in slot";
 
         // The first error of a Skip/Retry result is its generic text ("Bot skip this task"); the useful reason is the
         // error added after it, which the old log lines never showed. Generic "Bot ..." texts are dropped.
@@ -353,7 +392,7 @@ namespace MainCore.Tasks
         // right now" as routine.
         private static async Task<Result> SendToOasis(
             VillageId villageId, int x, int y,
-            Dictionary<int, long> troopAmounts, bool includeHero,
+            Dictionary<int, long> troopAmounts, Dictionary<int, long> minAmounts, bool includeHero,
             ToSendTroopsPageCommand.Handler toSendTroopsPageCommand,
             SendTroopsCommand.Handler sendTroopsCommand,
             IChromeBrowser browser,
@@ -382,15 +421,22 @@ namespace MainCore.Tasks
                 return toPageResult;
             }
 
-            foreach (var (slot, amount) in troopAmounts)
+            // 2026-12-12: fewer troops at home than the random amount is routine (Raid list shares the slot); send what is there
+            // when it is still at least the configured minimum (OasisScoutRules.TroopsToSend), otherwise report the shortage.
+            foreach (var slot in troopAmounts.Keys.ToList())
             {
+                var amount = troopAmounts[slot];
                 if (amount <= 0) continue;
 
                 var available = RallyPointSendTroopsParser.GetAvailableTroopCount(browser.Html, slot);
-                if (available < amount)
+                var floor = minAmounts.TryGetValue(slot, out var min) ? min : amount;
+                var toSend = OasisScoutRules.TroopsToSend(amount, floor, available);
+                if (toSend <= 0)
                 {
-                    return Skip.Error.WithError($"village {villageId}: not enough troops in slot {slot} (needs {amount}, has {available})");
+                    return Skip.Error.WithError($"village {villageId}: {NotEnoughTroopsText} {slot} (wants {amount}, at least {Math.Max(floor, 1)}, has {available})");
                 }
+
+                troopAmounts[slot] = toSend;
             }
 
             if (includeHero)

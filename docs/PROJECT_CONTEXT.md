@@ -257,3 +257,6 @@ and row editing; combat-decision Stage B; unscoped village lookups; dead `SendRe
 
 ## 2026-12-12 addendum: owned target oasis
 Dodge / Park troops / Defend never check who owns the target oasis. Recall finds the cancel button by the coordinate in the headline (`GetOutgoingAttackAbortButton`, confirmed live for "Raid unoccupied oasis"); if no headline names it, `GetSoleOutgoingAbortButton` takes the only cancellable movement (Warning logged). Not built, not live.
+
+## 2026-12-12 addendum (later): Park hold, Oasis scout troop cap, planned waits
+The Park troops hold (`ParkTroopsMemory.OasisHoldUntil`, settings `ParkTroopsOasisHoldMin/MaxMinutes`) now holds BOTH Oasis scout and the Raid list rows of the parking village (a held row moves its own `ExecuteAt` past the hold and opens no page). Oasis scout sends `OasisScoutRules.TroopsToSend` = what is at home when >= the configured minimum, else marks the slot short for the run. `PlannedWaitError` is the typed "this is a wait" reason for tasks that return `Skip` with a new `ExecuteAt` (Raid list); `TimerManager` logs it as Information `Task X waits: ...`. Not built, not live.

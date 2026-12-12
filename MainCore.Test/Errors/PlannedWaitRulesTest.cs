@@ -36,6 +36,18 @@ namespace MainCore.Test.Errors
         }
 
         [Fact]
+        public void PlannedWaitError_IsQuiet()
+        {
+            PlannedWaitRules.IsQuiet(new List<IError> { SkipMarker(), new PlannedWaitError("Raid list: held for Park troops") }).ShouldBeTrue();
+        }
+
+        [Fact]
+        public void PlannedWaitError_WithARealFailure_IsNotQuiet()
+        {
+            PlannedWaitRules.IsQuiet(new List<IError> { SkipMarker(), new PlannedWaitError("x"), new Error("boom") }).ShouldBeFalse();
+        }
+
+        [Fact]
         public void NoAdventure_IsQuiet()
         {
             PlannedWaitRules.IsQuiet(new List<IError> { SkipMarker(), new NoAdventureError() }).ShouldBeTrue();
