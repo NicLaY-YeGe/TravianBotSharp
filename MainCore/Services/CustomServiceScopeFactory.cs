@@ -203,6 +203,10 @@ namespace MainCore.Services
                     var applyBuildTemplateTaskHandler = scope.GetHandler<ApplyBuildTemplateTask.Task>();
                     return await applyBuildTemplateTaskHandler.HandleAsync(applyBuildTemplateTask, cancellationToken);
 
+                case TradeRouteTask.Task tradeRouteTask:
+                    var tradeRouteTaskHandler = scope.GetHandler<TradeRouteTask.Task>();
+                    return await tradeRouteTaskHandler.HandleAsync(tradeRouteTask, cancellationToken);
+
                 case RaidListTask.Task raidListTask:
                     var raidListTaskHandler = scope.GetHandler<RaidListTask.Task>();
                     return await raidListTaskHandler.HandleAsync(raidListTask, cancellationToken);

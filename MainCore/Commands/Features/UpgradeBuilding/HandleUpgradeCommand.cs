@@ -54,12 +54,12 @@ namespace MainCore.Commands.Features.UpgradeBuilding
                 if (isSpecialUpgrade && isSpecialUpgradeable)
                 {
                     result = await browser.SpecialUpgrade(plan, logger, cancellationToken);
-                    if (result.IsFailed) return result;
+                    if (result.IsFailed) return ResolveQueueFull(result, context, villageId);
                 }
                 else
                 {
                     result = await browser.Upgrade(plan, logger, cancellationToken);
-                    if (result.IsFailed) return result;
+                    if (result.IsFailed) return ResolveQueueFull(result, context, villageId);
                 }
             }
             else
@@ -69,6 +69,28 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             }
 
             return Result.Ok();
+        }
+
+        // 2026-12-12: WaitForButton marks "only the master-builder button is offered" with a ConstructionQueueFull error that has no
+        // time yet; this gives it one: the earliest known queue end of the village (+ a few seconds), else 3-6 min ahead (the
+        // database may not know the queue - that is how the page found it first). Any other result passes through unchanged.
+        private static Result ResolveQueueFull(Result result, AppDbContext context, VillageId villageId)
+        {
+            if (!result.Errors.OfType<NextExecuteError>().Any(x => x.NextExecute == default)) return result;
+
+            var now = DateTime.Now;
+            var next = context.QueueBuildings
+                .Where(x => x.VillageId == villageId.Value)
+                .Where(x => x.CompleteTime > now)
+                .OrderBy(x => x.CompleteTime)
+                .Select(x => x.CompleteTime)
+                .FirstOrDefault();
+
+            next = next == default
+                ? now.AddMinutes(Random.Shared.Next(3, 7))
+                : next.AddSeconds(Random.Shared.Next(5, 20));
+
+            return Skip.Error.WithError(NextExecuteError.ConstructionQueueFull(next));
         }
 
         private static bool IsUpgradeable(this AppDbContext context, VillageId villageId, NormalBuildPlan plan)
@@ -120,15 +142,34 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             NormalBuildPlan plan,
             ILogger logger,
             Func<HtmlDocument, HtmlNode?> finder,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool detectQueueFull = false)
         {
             var until = DateTime.Now.AddSeconds(UpgradeWaitRules.ButtonWaitSeconds);
+            var queueFullSeen = 0;
             while (true)
             {
                 if (cancellationToken.IsCancellationRequested) return Cancel.Error;
                 try
                 {
-                    if (finder(browser.Html) is not null) return Result.Ok();
+                    var html = browser.Html;
+                    if (finder(html) is not null) return Result.Ok();
+
+                    // 2026-12-12: only the master-builder button = construction queue full. Two looks in a row (a page that is
+                    // still being drawn never shows that state), then answer at once: no 12 s wait, no Warning, no page dump.
+                    if (detectQueueFull && UpgradeParser.IsQueueFullPage(html))
+                    {
+                        queueFullSeen++;
+                        if (queueFullSeen >= 2)
+                        {
+                            logger.Information("Upgrade: only the master-builder button is offered for {Type} at location {Location} - the construction queue is full.", plan.Type, plan.Location);
+                            return Skip.Error.WithError(NextExecuteError.ConstructionQueueFull(default));
+                        }
+                    }
+                    else
+                    {
+                        queueFullSeen = 0;
+                    }
                 }
                 catch (BrowserException)
                 {
@@ -167,7 +208,7 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             CancellationToken cancellationToken
         )
         {
-            var waited = await WaitForButton(browser, plan, logger, doc => UpgradeParser.GetSpecialUpgradeButton(doc), cancellationToken);
+            var waited = await WaitForButton(browser, plan, logger, doc => UpgradeParser.GetSpecialUpgradeButton(doc), cancellationToken, detectQueueFull: true);
             if (waited.IsFailed) return waited;
 
             var (_, isFailed, element, errors) = await browser.GetElement(doc => UpgradeParser.GetSpecialUpgradeButton(doc), cancellationToken);
@@ -277,7 +318,7 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             ILogger logger,
             CancellationToken cancellationToken)
         {
-            var waited = await WaitForButton(browser, plan, logger, doc => UpgradeParser.GetUpgradeButton(doc), cancellationToken);
+            var waited = await WaitForButton(browser, plan, logger, doc => UpgradeParser.GetUpgradeButton(doc), cancellationToken, detectQueueFull: true);
             if (waited.IsFailed) return waited;
 
             var (_, isFailed, element, errors) = await browser.GetElement(doc => UpgradeParser.GetUpgradeButton(doc), cancellationToken);

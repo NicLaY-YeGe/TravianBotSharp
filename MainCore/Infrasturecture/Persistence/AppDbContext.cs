@@ -26,6 +26,7 @@ namespace MainCore.Infrasturecture.Persistence
         public DbSet<VillageSetting> VillagesSetting { get; set; }
         public DbSet<Farm> FarmLists { get; set; }
         public DbSet<RaidListEntry> RaidListEntries { get; set; }
+        public DbSet<TradeRoute> TradeRoutes { get; set; }
         public DbSet<ScoutedTargetGarrison> ScoutedTargetGarrisons { get; set; }
 
         #endregion table
@@ -482,6 +483,32 @@ namespace MainCore.Infrasturecture.Persistence
         // the full current model; this pulls out just the statement(s) that mention
         // RaidListEntries and runs those standalone, rewritten to be idempotent
         // (IF NOT EXISTS) so it's safe to call unconditionally on every startup.
+        // Same hand-written schema patch as EnsureRaidListEntriesTableExists (the project has no
+        // EF migrations): creates the TradeRoutes table (and its indexes) if it is missing.
+        public void EnsureTradeRoutesTableExists()
+        {
+            var fullScript = Database.GenerateCreateScript();
+            var statements = fullScript.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            foreach (var statement in statements)
+            {
+                if (!statement.Contains("\"TradeRoutes\"", StringComparison.Ordinal)) continue;
+
+                var idempotent = statement switch
+                {
+                    _ when statement.Contains("CREATE TABLE", StringComparison.Ordinal)
+                        => statement.Replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"),
+                    _ when statement.Contains("CREATE UNIQUE INDEX", StringComparison.Ordinal)
+                        => statement.Replace("CREATE UNIQUE INDEX", "CREATE UNIQUE INDEX IF NOT EXISTS"),
+                    _ when statement.Contains("CREATE INDEX", StringComparison.Ordinal)
+                        => statement.Replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS"),
+                    _ => statement,
+                };
+
+                Database.ExecuteSqlRaw(idempotent);
+            }
+        }
+
         public void EnsureRaidListEntriesTableExists()
         {
             var fullScript = Database.GenerateCreateScript();

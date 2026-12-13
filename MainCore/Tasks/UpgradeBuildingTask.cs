@@ -272,6 +272,11 @@ namespace MainCore.Tasks
                         task.ExecuteAt = DateTime.Now.Add(UpgradeWaitRules.ButtonMissingWait(misses, Random.Shared));
                         logger.Information("Upgrade building in {VillageId}: no upgrade button for {Type} at location {Location} ({Misses} time(s) in a row), looking again at {Time:HH:mm:ss}.", task.VillageId, plan.Type, plan.Location, misses, task.ExecuteAt);
                     }
+
+                    // 2026-12-12: the page offered only the master-builder button = construction queue full (HandleUpgradeCommand gave
+                    // the time). A planned wait: TimerManager logs it as Information, the task comes back when the queue frees.
+                    var queueFull = result.Errors.OfType<NextExecuteError>().FirstOrDefault();
+                    if (queueFull is not null && queueFull.NextExecute > DateTime.Now) task.ExecuteAt = queueFull.NextExecute;
                     return result;
                 }
 

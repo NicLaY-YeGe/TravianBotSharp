@@ -81,6 +81,26 @@ namespace MainCore.Parsers
             return button;
         }
 
+        // 2026-12-12 (real capture, Academy in GOP 00:46:35, saved as Parsers/Upgrade/AcademyQueueFull.html): with every construction
+        // slot busy the page offers NO normal "Upgrade" button (class "build"), only the gold "Construct with master builder" one
+        // (class "builder", costs gold) next to a disabled video button. That is "the construction queue is full", not a missing
+        // button: HandleUpgradeCommand answers it at once with a planned wait instead of waiting 12 s and dumping the page.
+        public static bool IsQueueFullPage(HtmlDocument doc)
+        {
+            var container = doc.DocumentNode.Descendants("div")
+                .FirstOrDefault(x => x.HasClass("upgradeButtonsContainer"));
+            if (container is null) return false;
+
+            // Missing resources show the same button picture (gold "builder" + disabled video button, no "build" button - see
+            // MarketplaceWithoutResource.html) but with a red errorMessage INSIDE div.upgradeBlocked: that is NOT a full queue.
+            // (The Academy capture has an errorMessage too, further down in a research block - it must not count.)
+            var blocked = doc.DocumentNode.Descendants("div").FirstOrDefault(x => x.HasClass("upgradeBlocked"));
+            if (blocked is not null && blocked.Descendants("div").Any(x => x.HasClass("errorMessage"))) return false;
+
+            var buttons = container.Descendants("button").ToList();
+            return buttons.Any(x => x.HasClass("builder")) && !buttons.Any(x => x.HasClass("build"));
+        }
+
         public static HtmlNode? GetUpgradeButton(HtmlDocument doc)
         {
             var upgradeButtonsContainer = doc.DocumentNode.Descendants("div")

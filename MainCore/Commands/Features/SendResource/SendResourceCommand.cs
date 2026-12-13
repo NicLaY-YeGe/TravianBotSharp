@@ -7,7 +7,12 @@ namespace MainCore.Commands.Features.SendResource
         // Amounts maps resource name ("wood"/"clay"/"iron"/"crop") to the exact amount to
         // type into that resource's field. Callers are expected to have already rounded/
         // jittered these amounts - this command just fills the form and sends it.
-        public sealed record Command(VillageId VillageId, VillageId TargetVillageId, Dictionary<string, long> Amounts) : IVillageCommand;
+        public sealed record Command(VillageId VillageId, VillageId TargetVillageId, Dictionary<string, long> Amounts) : IVillageCommand
+        {
+            // Foreign target (another player's village, e.g. a Routes-tab target): typed into
+            // the form as is, TargetVillageId is then not looked up in the database.
+            public (int X, int Y)? TargetCoordinates { get; init; }
+        }
 
         private static readonly string[] AllResourceTypes = ["wood", "clay", "iron", "crop"];
 
@@ -100,10 +105,19 @@ namespace MainCore.Commands.Features.SendResource
             var totalRequested = amounts.Values.Sum();
             if (totalRequested <= 0) return Result.Ok();
 
-            var targetVillage = context.Villages.FirstOrDefault(x => x.Id == targetVillageId.Value);
-            if (targetVillage is null)
+            int targetX, targetY;
+            if (command.TargetCoordinates is { } coordinates)
             {
-                return FormFailure(logger, command, "lookup target village", "target village not found in the database");
+                (targetX, targetY) = coordinates;
+            }
+            else
+            {
+                var targetVillage = context.Villages.FirstOrDefault(x => x.Id == targetVillageId.Value);
+                if (targetVillage is null)
+                {
+                    return FormFailure(logger, command, "lookup target village", "target village not found in the database");
+                }
+                (targetX, targetY) = (targetVillage.X, targetVillage.Y);
             }
 
             var freeMerchants = SendResourceParser.GetFreeMerchants(browser.Html);
@@ -134,7 +148,7 @@ namespace MainCore.Commands.Features.SendResource
             var clearResult = await ClearAllResourceInputs(browser, logger, command, cancellationToken);
             if (clearResult.IsFailed) return clearResult;
 
-            var result = await InputCoordinates(browser, logger, command, targetVillage.X, targetVillage.Y, cancellationToken);
+            var result = await InputCoordinates(browser, logger, command, targetX, targetY, cancellationToken);
             if (result.IsFailed) return result;
 
             foreach (var (resourceType, amount) in amounts)
@@ -153,7 +167,7 @@ namespace MainCore.Commands.Features.SendResource
 
             logger.Information(
                 "Sending resources from village {VillageId} to ({X}|{Y}): {Plan}",
-                villageId, targetVillage.X, targetVillage.Y,
+                villageId, targetX, targetY,
                 string.Join(", ", amounts.Where(x => x.Value > 0).Select(x => $"{x.Key}={x.Value}")));
 
             result = await WaitSendButtonEnabled(browser, cancellationToken);

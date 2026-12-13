@@ -147,6 +147,24 @@
                 taskManager.Add(raidTask);
             }
 
+            // Routes tab: same per-row bootstrap as the raid rows above.
+            var queuedRouteIds = taskManager.GetTaskList(accountId)
+                .OfType<TradeRouteTask.Task>()
+                .Where(x => x.VillageId == villageId)
+                .Select(x => x.RouteId.Value)
+                .ToHashSet();
+            var activeRoutes = context.TradeRoutes
+                .Where(x => x.VillageId == villageId.Value && x.IsActive)
+                .ToList();
+            foreach (var route in activeRoutes)
+            {
+                if (queuedRouteIds.Contains(route.Id)) continue;
+                taskManager.Add(new TradeRouteTask.Task(accountId, villageId, new TradeRouteId(route.Id))
+                {
+                    ExecuteAt = route.NextExecuteAt,
+                });
+            }
+
             SupplyFromHammerTask.RequestIfNeeded(context, accountId, villageId, taskManager, logger);
             SupplyForSettleTask.RequestIfNeeded(context, accountId, villageId, taskManager, logger);
         }

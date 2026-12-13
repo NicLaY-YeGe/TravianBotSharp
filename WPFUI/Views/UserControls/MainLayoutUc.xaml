@@ -10,7 +10,7 @@
     d:DesignHeight="450" d:DesignWidth="800">
     <Grid Margin="5">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="150" />
+            <ColumnDefinition Width="140" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid Grid.Column="0">
@@ -52,12 +52,12 @@
         </Grid>
         <Border Style="{DynamicResource Box}" Grid.Column="1" Margin="10,0,0,5">
             <TabControl>
-                <!-- 2026-11-18: 13 tabs must fit a 1280x800 tablet. Material Design's tab header is wide (large padding,
+                <!-- 2026-11-18: 12 tabs (after removing Farming; 13 with Routes) must fit a 1280x800 tablet. Material Design's tab header is wide (large padding,
                      minimum width, 14 pt): compact padding + 12 pt gives every header, Debug included, about 70 px less. -->
                 <TabControl.Resources>
                     <Style TargetType="TabItem" BasedOn="{StaticResource MaterialDesignTabItem}">
                         <Setter Property="FontSize" Value="12" />
-                        <Setter Property="Padding" Value="6,4" />
+                        <Setter Property="Padding" Value="5,4" />
                         <Setter Property="MinWidth" Value="0" />
                         <Setter Property="Height" Value="Auto" />
                     </Style>
@@ -80,9 +80,9 @@
                 <TabItem x:Name="VillageOverviewTab" Header="Overview">
                     <v_tab:VillageOverviewTab x:Name="VillageOverview" />
                 </TabItem>
-                <TabItem x:Name="FarmingTab" Header="Farming">
-                    <v_tab:FarmingTab x:Name="Farming" />
-                </TabItem>
+                <!-- 2026-12-12: the "Farming" (native farm list) tab was removed from the layout (user does not use farm lists; the
+                     tab strip must fit 1280 px with the new tab). FarmingViewModel / StartFarmListTask stay in the code, nothing starts them
+                     without the tab. -->
                 <TabItem x:Name="SyncAttackTab" Header="Sync">
                     <v_tab:SyncAttackTab x:Name="SyncAttack" />
                 </TabItem>
@@ -91,6 +91,9 @@
                 </TabItem>
                 <TabItem x:Name="RaidListTab" Header="Raid list">
                     <v_tab:RaidListTab x:Name="RaidList" />
+                </TabItem>
+                <TabItem x:Name="TradeRouteTab" Header="Routes">
+                    <v_tab:TradeRouteTab x:Name="TradeRoute" />
                 </TabItem>
                 <TabItem x:Name="MapAnalysisTab" Header="Map">
                     <v_tab:MapAnalysisTab x:Name="MapAnalysis" />

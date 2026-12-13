@@ -52,6 +52,7 @@ namespace MainCore.UI.ViewModels
                         context.EnsureRaidListEntriesReportStatsColumnExists();
                         context.EnsureRaidListEntriesDeadTargetColumnExists();
                         context.EnsureScoutedTargetGarrisonsTableExists();
+                        context.EnsureTradeRoutesTableExists();
                     }
                 }, RxApp.TaskpoolScheduler);
 
