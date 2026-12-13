@@ -35,10 +35,20 @@
             // OUT of the way, so a JS-level click (bypasses screen position entirely) is
             // used instead, and doubles as the fix for the underlying problem: any button
             // that ends up hidden under this overlay would otherwise eat clicks silently.
-            var result = await browser.ExecuteJsScript(
-                $"(document.querySelector('#cmpwrapper')?.shadowRoot?.querySelector('{CookieConsentParser.AcceptButtonSelector}') " +
-                $"?? document.querySelector('{CookieConsentParser.AcceptButtonSelector}'))?.click();");
-            if (result.IsFailed) return result;
+            // 2026-12-05: the lookup now lives in CookieConsentParser.DismissScript (shared with the page-level
+            // watcher that ChromeBrowser.Setup installs); it also finds a host that is not called #cmpwrapper and
+            // ignores a button that is not visible.
+            var result = await browser.ExecuteJsScript(CookieConsentParser.DismissScript);
+            if (result.IsFailed)
+            {
+                // 2026-10-28: a click on the popup (or a page that was just loading) can destroy the JS context while the
+                // script runs ("Execution context was destroyed"). The command is best effort and runs every cycle, so
+                // that is not a failure - it used to surface as "Bot must retry" (2x in the 10-28 log). A closed
+                // browser or an unusable driver still fails as before.
+                var message = string.Join(" ", result.Reasons.Select(x => x.Message));
+                if (result.HasError<Retry>() && BrowserErrorRules.IsTransient(message)) return Result.Ok();
+                return result;
+            }
 
             // Best-effort settle time for the overlay's close transition. Not using
             // browser.Wait() here on purpose — its shared WebDriverWait carries a long
