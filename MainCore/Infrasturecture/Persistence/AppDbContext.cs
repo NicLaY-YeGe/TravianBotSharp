@@ -292,6 +292,7 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.ParkTroopsLeadMaxMinutes, 20 },
             {VillageSettingEnums.ParkTroopsOasisHoldMinMinutes, 30 },
             {VillageSettingEnums.ParkTroopsOasisHoldMaxMinutes, 45 },
+            {VillageSettingEnums.BuildingPaused, 0 },
 
             {VillageSettingEnums.SmithyUpgradeEnable, 0 },
             {VillageSettingEnums.SmithyUpgradeTroopSlot, 1 },

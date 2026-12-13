@@ -26,6 +26,10 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
         public ListBoxItemViewModel Queue { get; } = new();
         public ListBoxItemViewModel Jobs { get; } = new();
 
+        // Per-village construction pause (VillageSettingEnums.BuildingPaused); the button text follows it.
+        [Reactive]
+        private string _pauseButtonText = "Pause construction";
+
         public BuildViewModel(IDialogService dialogService, IValidator<NormalBuildInput> normalBuildInputValidator, IValidator<ResourceBuildInput> resourceBuildInputValidator, ICustomServiceScopeFactory serviceScopeFactory, ITaskManager taskManager, IRxQueue rxQueue)
         {
             _dialogService = dialogService;
@@ -101,6 +105,80 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
             await LoadJobCommand.Execute(villageId);
             await LoadBuildingCommand.Execute(villageId);
             await LoadQueueCommand.Execute(villageId);
+            ShowPauseState(villageId);
+        }
+
+        private void ShowPauseState(VillageId villageId)
+        {
+            using var scope = _serviceScopeFactory.CreateScope(AccountId);
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var paused = context.BooleanByName(villageId, VillageSettingEnums.BuildingPaused);
+            PauseButtonText = paused ? "Resume construction (PAUSED)" : "Pause construction";
+        }
+
+        private void SetBuildingPaused(AppDbContext context, VillageId villageId, bool paused)
+        {
+            context.VillagesSetting
+                .Where(x => x.VillageId == villageId.Value && x.Setting == VillageSettingEnums.BuildingPaused)
+                .ExecuteUpdate(x => x.SetProperty(x => x.Value, paused ? 1 : 0));
+
+            if (paused)
+            {
+                var queued = _taskManager.GetTaskList(AccountId)
+                    .OfType<UpgradeBuildingTask.Task>()
+                    .FirstOrDefault(x => x.VillageId == villageId);
+                if (queued is not null) _taskManager.Remove(AccountId, queued);
+                MainCore.Commands.Features.Scheduling.ConstructionNeed.Clear(villageId);
+                MainCore.Commands.Features.Scheduling.ConstructionHold.Clear(villageId);
+            }
+            else
+            {
+                _taskManager.AddOrUpdate(new UpgradeBuildingTask.Task(AccountId, villageId));
+            }
+        }
+
+        [ReactiveCommand]
+        private async Task TogglePause()
+        {
+            if (VillageId == VillageId.Empty) return;
+
+            using (var scope = _serviceScopeFactory.CreateScope(AccountId))
+            {
+                var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var paused = context.BooleanByName(VillageId, VillageSettingEnums.BuildingPaused);
+                SetBuildingPaused(context, VillageId, !paused);
+            }
+
+            ShowPauseState(VillageId);
+            await Task.CompletedTask;
+        }
+
+        [ReactiveCommand]
+        private async Task PauseAllVillages()
+        {
+            await SetAllVillages(true);
+        }
+
+        [ReactiveCommand]
+        private async Task ResumeAllVillages()
+        {
+            await SetAllVillages(false);
+        }
+
+        private async Task SetAllVillages(bool paused)
+        {
+            using (var scope = _serviceScopeFactory.CreateScope(AccountId))
+            {
+                var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var villageIds = context.Villages
+                    .Where(x => x.AccountId == AccountId.Value)
+                    .Select(x => x.Id)
+                    .ToList();
+                foreach (var id in villageIds) SetBuildingPaused(context, new VillageId(id), paused);
+            }
+
+            if (VillageId != VillageId.Empty) ShowPauseState(VillageId);
+            await Task.CompletedTask;
         }
 
         [ReactiveCommand]

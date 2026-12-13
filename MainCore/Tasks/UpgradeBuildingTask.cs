@@ -62,6 +62,16 @@ namespace MainCore.Tasks
             UpdateBuildingCommand.Handler updateBuildingCommand,
             CancellationToken cancellationToken)
         {
+            // 2026-12-13: per-village construction pause (Build tab). ExecuteAt stays unchanged, so the task is dropped (CLAUDE.md
+            // rule 16); the resume button queues it again. The construction reserve is released so troops / shipments can use the stock.
+            if (context.BooleanByName(task.VillageId, VillageSettingEnums.BuildingPaused))
+            {
+                ConstructionNeed.Clear(task.VillageId);
+                ConstructionHold.Clear(task.VillageId);
+                logger.Information("Upgrade building in {VillageId}: construction is paused for this village (Build tab) - nothing is built until it is resumed.", task.VillageId);
+                return Result.Ok();
+            }
+
             Result result;
 
             // Safety net: how many times this single run may auto-queue a Warehouse/Granary upgrade

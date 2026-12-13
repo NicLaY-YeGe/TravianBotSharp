@@ -435,5 +435,9 @@
         // the former constants. Appended last on purpose (numbering).
         ParkTroopsOasisHoldMinMinutes,
         ParkTroopsOasisHoldMaxMinutes,
+
+        // 2026-12-13, user request: per-village construction PAUSE (Build tab button). 1 = UpgradeBuildingTask builds nothing in this
+        // village (jobs stay in the list, the construction reserve is released); 0 = normal. Appended last on purpose (numbering).
+        BuildingPaused,
     }
 }

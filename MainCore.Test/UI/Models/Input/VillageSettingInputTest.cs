@@ -31,6 +31,7 @@ namespace MainCore.Test.UI.Models.Input
                 VillageSettingEnums.NeedReviveIron,
                 VillageSettingEnums.NeedReviveCrop,
                 VillageSettingEnums.ReviveWaitingCycles,
+                VillageSettingEnums.BuildingPaused,
             };
             var enumCount = Enum.GetValues(typeof(VillageSettingEnums)).Length - internalOnly.Length;
             Assert.Equal(enumCount, result.Count);
