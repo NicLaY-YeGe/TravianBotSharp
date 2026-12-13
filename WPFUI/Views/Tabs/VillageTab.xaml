@@ -15,15 +15,24 @@
             <ColumnDefinition Width="4*" />
         </Grid.ColumnDefinitions>
         <Border Style="{DynamicResource Box}" Grid.Column="0">
-            <ListBox x:Name="VillagesGrid" SelectionMode="Single" ItemTemplate="{DynamicResource ListBoxColorItem}">
-                <ListBox.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem x:Name="LoadCurrent" Header="Reload this village's building" />
-                        <MenuItem x:Name="LoadUnload" Header="Reload village that missing building" />
-                        <MenuItem x:Name="LoadAll" Header="Reload all village" />
-                    </ContextMenu>
-                </ListBox.ContextMenu>
-            </ListBox>
+            <DockPanel>
+                <ComboBox x:Name="SortBox" DockPanel.Dock="Top" Margin="0,0,0,5" ToolTip="Order of the village list (also used by the Overview tab)">
+                    <ComboBoxItem Content="Sort: founding order" />
+                    <ComboBoxItem Content="Sort: A-Z" />
+                    <ComboBoxItem Content="Sort: Z-A" />
+                    <ComboBoxItem Content="Sort: coordinates" />
+                    <ComboBoxItem Content="Sort: population (biggest first)" />
+                </ComboBox>
+                <ListBox x:Name="VillagesGrid" SelectionMode="Single" ItemTemplate="{DynamicResource ListBoxColorItem}">
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="LoadCurrent" Header="Reload this village's building" />
+                            <MenuItem x:Name="LoadUnload" Header="Reload village that missing building" />
+                            <MenuItem x:Name="LoadAll" Header="Reload all village" />
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                </ListBox>
+            </DockPanel>
         </Border>
 
         <Border Style="{DynamicResource Box}" Grid.Column="1">
