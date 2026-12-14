@@ -176,6 +176,8 @@ namespace MainCore.Services
         public void SetStatus(AccountId accountId, StatusEnums status)
         {
             var queue = GetTaskQueue(accountId);
+            // 2026-12-05: every status change ends an armed manual pause (the Pause button arms it again AFTER the pause).
+            ManualPauseMemory.Clear(accountId);
             queue.Status = status;
             _rxQueue.Enqueue(new StatusModified(accountId, status));
         }
