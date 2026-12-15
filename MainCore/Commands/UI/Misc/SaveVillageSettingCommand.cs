@@ -131,6 +131,12 @@
                 }
             }
 
+            // 2026-12-15: a saved Oasis scout setting (distance, power limits, amounts) can change which oases are sendable.
+            if (settings.ContainsKey(VillageSettingEnums.EnableOasisScout))
+            {
+                MainCore.Commands.Features.OasisScout.OasisScoutMemory.Clear(villageId.Value);
+            }
+
             // 2026-12-06: Park troops before sleep / offline hours. Switched off = the queued task goes (rule 19) and its
             // memory with it; switched on = queued when the setting is usable. A changed coordinate / slot / lead is read
             // by the task itself at its next run.

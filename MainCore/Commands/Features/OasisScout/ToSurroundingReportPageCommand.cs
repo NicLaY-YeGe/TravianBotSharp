@@ -5,7 +5,8 @@ namespace MainCore.Commands.Features.OasisScout
     [Handler]
     public static partial class ToSurroundingReportPageCommand
     {
-        public sealed record Command : ICommand;
+        // 2026-12-15: Page 1 = /report/surrounding, Page n > 1 = /report/surrounding?page=n (lazy paging in Oasis scout).
+        public sealed record Command(int Page = 1) : ICommand;
 
         private static async ValueTask<Result> HandleAsync(
             Command command,
@@ -15,7 +16,8 @@ namespace MainCore.Commands.Features.OasisScout
             var currentUrl = new Uri(browser.CurrentUrl);
             var host = currentUrl.GetLeftPart(UriPartial.Authority);
 
-            var result = await browser.Navigate($"{host}/report/surrounding", cancellationToken);
+            var url = command.Page > 1 ? $"{host}/report/surrounding?page={command.Page}" : $"{host}/report/surrounding";
+            var result = await browser.Navigate(url, cancellationToken);
             if (result.IsFailed) return result;
 
             static bool PageLoaded(IWebDriver driver)

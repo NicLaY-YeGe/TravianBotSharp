@@ -122,6 +122,31 @@ namespace MainCore.Tasks
             if (reportResult.IsFailed) return reportResult;
 
             var coordinates = SurroundingReportParser.GetUniqueOasisCoordinates(browser.Html, maxDistance);
+
+            // 2026-12-15 (lazy paging): too few different oases on page 1 -> read page 2 (and 3), merged by tile.
+            var extraPages = 0;
+            var firstPageCount = coordinates.Count;
+            while (OasisScoutRules.NeedsMorePages(coordinates.Count, extraPages, SurroundingReportParser.HasNextPage(browser.Html)))
+            {
+                extraPages++;
+                var pageResult = await toSurroundingReportPageCommand.HandleAsync(new(extraPages + 1), cancellationToken);
+                if (pageResult.IsFailed)
+                {
+                    if (pageResult.HasError<BrowserClosed>() || pageResult.HasError<Cancel>()) return pageResult;
+                    logger.Information("Oasis scout in {VillageId}: report page {Page} could not be read ({Error}) - using what was read.", villageId, extraPages + 1, DescribeFailure(pageResult));
+                    break;
+                }
+
+                coordinates = SurroundingReportParser.MergeUnique(
+                    coordinates.Concat(SurroundingReportParser.GetUniqueOasisCoordinates(browser.Html, maxDistance)), maxDistance);
+            }
+
+            if (extraPages > 0)
+            {
+                logger.Information(
+                    "Oasis scout in {VillageId}: page 1 held {First} oasis(es) within {MaxDistance} fields - read {Extra} more page(s), now {Total}.",
+                    villageId, firstPageCount, maxDistance, extraPages, coordinates.Count);
+            }
             if (coordinates.Count == 0)
             {
                 // 2026-11-25: say WHY it is empty. The parser used to skip every row on the newer servers
@@ -162,6 +187,9 @@ namespace MainCore.Tasks
             // 2026-12-12: troop slots found too short this run (Raid list / Park troops use the same troops). No further page
             // visit is made for a short slot; when nothing else can be sent either, the run ends.
             var shortSlots = new HashSet<int>();
+            var exhausted = false;
+            var heroRejectedAnimals = false; // the last animal oasis was too strong for the hero by power (not because he is away)
+            var knownSkipped = 0;
 
             foreach (var (x, y, distance) in coordinates)
             {
@@ -173,7 +201,15 @@ namespace MainCore.Tasks
                     && (heroAway || heroPowerUnreadable))
                 {
                     logger.Information("Oasis scout in {VillageId}: the troops at home are used up (slot {Slots}) and the hero is not available - ending this run, the other oases wait for the next one.", villageId, string.Join(",", shortSlots));
+                    exhausted = true;
                     break;
+                }
+
+                // 2026-12-15: an oasis found not sendable a moment ago is not opened again (map tile ~5 s each).
+                if (OasisScoutMemory.IsSkipped(villageId.Value, x, y, DateTime.Now))
+                {
+                    knownSkipped++;
+                    continue;
                 }
 
                 var tileResult = await toMapTileCommand.HandleAsync(new(x, y), cancellationToken);
@@ -186,6 +222,7 @@ namespace MainCore.Tasks
                 if (!OasisTileParser.IsUnoccupiedOasis(browser.Html))
                 {
                     logger.Information("Oasis scout: ({X}|{Y}) is no longer an unoccupied oasis - skipping.", x, y);
+                    OasisScoutMemory.Remember(villageId.Value, x, y, OasisScoutRules.SkipKind.NoLongerOasis, DateTime.Now);
                     await closeTileDialogCommand.HandleAsync(new(), cancellationToken);
                     continue;
                 }
@@ -239,6 +276,7 @@ namespace MainCore.Tasks
                 else
                 {
                     var animalPower = AnimalPower.TotalPower(animals);
+                    heroRejectedAnimals = false;
 
                     // 1) The hero first, as before: alone, only while he is at home and the animals are within the threshold.
                     if (!heroAway && !heroPowerUnreadable)
@@ -274,6 +312,7 @@ namespace MainCore.Tasks
                                 logger.Information(
                                     "Oasis scout: ({X}|{Y}) estimated animal power {AnimalPower} exceeds threshold {Threshold:F0} (hero power {HeroPower}, {Percent}%) - too risky for the hero.",
                                     x, y, animalPower, threshold, heroPower, powerThresholdPercent);
+                                heroRejectedAnimals = true;
                             }
                             else
                             {
@@ -311,6 +350,7 @@ namespace MainCore.Tasks
                     if (!animalTroopsConfigured)
                     {
                         if (heroAway) logger.Information("Oasis scout: ({X}|{Y}) has animals, but the hero is already away this run - skipping.", x, y);
+                        if (heroRejectedAnimals) OasisScoutMemory.Remember(villageId.Value, x, y, OasisScoutRules.SkipKind.TooStrong, DateTime.Now);
                         continue;
                     }
 
@@ -319,6 +359,8 @@ namespace MainCore.Tasks
                         logger.Information(
                             "Oasis scout: ({X}|{Y}) estimated animal power {AnimalPower} is above the troop limit {Limit} - skipping.",
                             x, y, animalPower, animalMaxPower);
+                        OasisScoutMemory.Remember(villageId.Value, x, y,
+                            heroRejectedAnimals ? OasisScoutRules.SkipKind.TooStrong : OasisScoutRules.SkipKind.HeroAwayOverTroopLimit, DateTime.Now);
                         continue;
                     }
 
@@ -357,7 +399,18 @@ namespace MainCore.Tasks
                 }
             }
 
+            if (knownSkipped > 0)
+            {
+                logger.Information("Oasis scout in {VillageId}: {Count} oasis(es) already found not sendable were not opened again.", villageId, knownSkipped);
+            }
+
             await nextExecuteOasisScoutTaskCommand.HandleAsync(new(task), cancellationToken);
+            if (exhausted)
+            {
+                task.ExecuteAt = OasisScoutRules.ExhaustedRun(DateTime.Now, task.ExecuteAt, Random.Shared.Next(0, 11));
+                logger.Information("Oasis scout in {VillageId}: no troops and no hero available - next look at {Time:HH:mm}.", villageId, task.ExecuteAt);
+            }
+
             return Result.Ok();
         }
 

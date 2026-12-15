@@ -183,6 +183,18 @@ namespace MainCore.Commands.Features.ParkTroops
             return amounts;
         }
 
+        // 2026-12-15 (live log: 6 troop types, 6 h 23 min one way to (41|14), back 16:26 although the bot was online again at
+        // 09:00): how long the troops are still away after the bot works again. Null = they are back in time (or no online time
+        // is known). Raids cannot be recalled after 90 s, so the only cure is a nearer oasis / fewer slow troop types.
+        public const int LateReturnToleranceMinutes = 30;
+
+        public static TimeSpan? LateBy(DateTime back, DateTime? onlineAgain)
+        {
+            if (onlineAgain is null) return null;
+            var late = back - onlineAgain.Value;
+            return late > TimeSpan.FromMinutes(LateReturnToleranceMinutes) ? late : null;
+        }
+
         // "Back home about ..." for the log: the oasis is as far away on the way back as on the way there.
         public static DateTime ReturnEstimate(DateTime now, DateTime arrival)
             => arrival > now ? arrival + (arrival - now) : now;

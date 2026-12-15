@@ -124,7 +124,9 @@ namespace MainCore.Behaviors
                         {
                             _taskManager.AddOrUpdate<LoginTask.Task>(new(accountId), first: true);
                             request.ExecuteAt = request.ExecuteAt.AddSeconds(1);
-                            return (TResponse)Skip.Error.WithError("Account is logout. Re-login now");
+                            // 2026-12-15 (live log 09:00:02): the re-login after an idle reload is routine, not a failure - a typed planned wait
+                            // logs one Information line instead of the "failed / Bot skip this task" Warning pair (rule 30).
+                            return (TResponse)Skip.Error.WithError(new PlannedWaitError("Account is logout. Re-login now"));
                         }
                     }
                 }

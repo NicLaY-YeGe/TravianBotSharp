@@ -63,5 +63,41 @@ namespace MainCore.Test.Parsers
             var rows = SurroundingReportParser.GetOasisReportRows(doc);
             string.Join(";", rows.Select(r => $"{r.X}|{r.Y}|{r.Distance}")).ShouldBe("3|-4|2.5");
         }
+
+        // Fixture Surrounding_Page1_Paginator.html (real capture 2026-12-15, Trak): 10 rows = 6 oasis rows on 6 different tiles
+        // + 4 fight rows at (65|42); paginator shows page 1 of 113 with a "next" link.
+        private static HtmlDocument LoadPaged()
+        {
+            var doc = new HtmlDocument();
+            doc.Load("Parsers/SurroundingReport/Surrounding_Page1_Paginator.html");
+            return doc;
+        }
+
+        [Fact]
+        public void Paged_Page1_HasSixOases_AndANextPage()
+        {
+            var doc = LoadPaged();
+            SurroundingReportParser.GetRows(doc).Count.ShouldBe(10);
+            SurroundingReportParser.GetUniqueOasisCoordinates(doc, 20).Count.ShouldBe(6);
+            SurroundingReportParser.HasNextPage(doc).ShouldBeTrue();
+        }
+
+        [Fact]
+        public void HasNextPage_False_WhenOnlyADisabledArrowIsThere()
+        {
+            var doc = new HtmlDocument();
+            doc.LoadHtml("<div class=\"paginator\"><span class=\"number currentPage\">113</span><img class=\"next disabled\" src=\"/img/x.gif\"></div>");
+            SurroundingReportParser.HasNextPage(doc).ShouldBeFalse();
+        }
+
+        [Fact]
+        public void MergeUnique_KeepsTheNearestRowPerTile_AndSortsNearestFirst()
+        {
+            var merged = SurroundingReportParser.MergeUnique(
+                new[] { (5, 5, 9.0), (1, 1, 3.0), (5, 5, 7.5), (9, 9, 30.0) }, 20);
+            merged.Count.ShouldBe(2);
+            merged[0].ShouldBe((1, 1, 3.0));
+            merged[1].ShouldBe((5, 5, 7.5));
+        }
     }
 }

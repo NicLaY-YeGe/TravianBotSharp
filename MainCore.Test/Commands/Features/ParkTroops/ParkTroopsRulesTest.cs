@@ -221,5 +221,15 @@ namespace MainCore.Test.Commands.Features.ParkTroops
             ParkTroopsRules.SameAway(a, a.AddSeconds(40)).ShouldBeTrue();
             ParkTroopsRules.SameAway(a, a.AddMinutes(20)).ShouldBeFalse();
         }
+
+        [Fact]
+        public void LateBy_ReportsOnlyAReturnWellAfterTheBotIsOnline()
+        {
+            var online = new DateTime(2026, 12, 15, 9, 0, 0);
+            ParkTroopsRules.LateBy(new DateTime(2026, 12, 15, 16, 26, 0), online).ShouldBe(TimeSpan.FromMinutes(446));
+            ParkTroopsRules.LateBy(new DateTime(2026, 12, 15, 9, 20, 0), online).ShouldBeNull(); // inside the tolerance
+            ParkTroopsRules.LateBy(new DateTime(2026, 12, 15, 8, 0, 0), online).ShouldBeNull();  // back before
+            ParkTroopsRules.LateBy(new DateTime(2026, 12, 15, 16, 26, 0), null).ShouldBeNull();   // no online time known
+        }
     }
 }

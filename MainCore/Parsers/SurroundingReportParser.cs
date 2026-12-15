@@ -93,5 +93,26 @@ namespace MainCore.Parsers
                 .OrderBy(r => r.Distance)
                 .ToList();
         }
+
+        // 2026-12-15: the list is paged (10 rows per page, 113 pages in the capture 2026-12-15). The paginator holds
+        // <a href="?page=2" class="next"> while a next page exists; on the last page the arrow is a disabled <img>.
+        public static bool HasNextPage(HtmlDocument doc)
+        {
+            return doc.DocumentNode
+                .Descendants("a")
+                .Any(a => a.HasClass("next") && (a.GetAttributeValue("href", "") ?? "").Contains("page=", StringComparison.Ordinal));
+        }
+
+        // The same oasis can show up on several pages: keep the nearest row of each tile, nearest first.
+        public static IReadOnlyList<(int X, int Y, double Distance)> MergeUnique(
+            IEnumerable<(int X, int Y, double Distance)> rows, double maxDistance)
+        {
+            return rows
+                .GroupBy(r => (r.X, r.Y))
+                .Select(g => g.OrderBy(r => r.Distance).First())
+                .Where(r => r.Distance <= maxDistance)
+                .OrderBy(r => r.Distance)
+                .ToList();
+        }
     }
 }

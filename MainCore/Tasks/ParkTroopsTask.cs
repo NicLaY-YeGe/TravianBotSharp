@@ -187,6 +187,20 @@ namespace MainCore.Tasks
                 logger.Information(
                     "Park troops in {VillageId}: sent {Count} troop type(s) to ({X}|{Y}) before the bot goes away ({Kind} at {AwayAt:HH:mm}){Back}.",
                     villageId, outcome.TroopTypes, targetX, targetY, awayText, awayAt, back);
+
+                // 2026-12-15: the troops cannot be recalled; say so when they are still out after the bot works again.
+                if (outcome.Arrival is { } arrivalAt && away.Value.Kind == ParkTroopsRules.AwayKind.OfflineHours)
+                {
+                    var backAt = ParkTroopsRules.ReturnEstimate(now, arrivalAt);
+                    var onlineAgain = MainCore.Commands.Features.Scheduling.OnlineHoursRules.NextOnlineStart(onlineMask, awayAt);
+                    if (ParkTroopsRules.LateBy(backAt, onlineAgain) is { } late)
+                    {
+                        logger.Warning(
+                            "Park troops in {VillageId}: the troops are back about {Back:HH:mm}, {Late} h {LateMin} min after the bot is online again ({Online:HH:mm}) - they are away all that time (a raid cannot be recalled). A nearer oasis or fewer slow troop types shortens the trip.",
+                            villageId, backAt, (int)late.TotalHours, late.Minutes, onlineAgain);
+                    }
+                }
+
                 return Result.Ok();
             }
 

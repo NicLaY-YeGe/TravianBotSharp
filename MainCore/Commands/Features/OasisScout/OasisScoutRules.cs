@@ -19,6 +19,38 @@ namespace MainCore.Commands.Features.OasisScout
             return available >= Math.Max(floor, 1) ? available : 0;
         }
 
+        // 2026-12-15 (live log 2026-12-15 09:00-10:19): every run re-opened the map tile of oases it already knew were not
+        // sendable ((75|47) 4x, (72|33) 2x, ~5 s each in the single account queue). What a skip means decides how long it holds:
+        // occupied by a player = effectively permanent; animals too strong for hero AND troops = animals change slowly;
+        // skipped only because the hero is away = short (he is back soon).
+        public enum SkipKind { NoLongerOasis, TooStrong, HeroAwayOverTroopLimit }
+
+        public static DateTime SkipUntil(SkipKind kind, DateTime now) => kind switch
+        {
+            SkipKind.NoLongerOasis => now.AddHours(6),
+            SkipKind.TooStrong => now.AddMinutes(60),
+            _ => now.AddMinutes(10),
+        };
+
+        // 2026-12-15: a run that ended because no troop slot has enough troops at home and the hero is not available has
+        // nothing to send for a while (the Park troops trip took slot 1 away for 12 h); the next look comes no earlier than this.
+        public const int ExhaustedRunMinMinutes = 25;
+
+        public static DateTime ExhaustedRun(DateTime now, DateTime scheduled, int jitterMinutes)
+        {
+            var earliest = now.AddMinutes(ExhaustedRunMinMinutes + Math.Clamp(jitterMinutes, 0, 10));
+            return scheduled > earliest ? scheduled : earliest;
+        }
+
+        // 2026-12-15 (user decision: lazy paging): page 1 of the surrounding report is read as before; only when it yields fewer
+        // than MinCandidates different oases within the distance, the next page is read - at most MaxExtraPages more. A normal
+        // day costs no extra page load.
+        public const int MinCandidates = 8;
+        public const int MaxExtraPages = 2;
+
+        public static bool NeedsMorePages(int candidates, int extraPagesRead, bool hasNextPage)
+            => hasNextPage && candidates < MinCandidates && extraPagesRead < MaxExtraPages;
+
         public static DateTime ParkEmptyRun(DateTime now, DateTime scheduled, int jitterMinutes)
         {
             var jitter = Math.Clamp(jitterMinutes, 0, EmptyRunJitterMaxMinutes);
