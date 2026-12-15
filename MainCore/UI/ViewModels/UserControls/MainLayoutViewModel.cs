@@ -242,6 +242,9 @@ namespace MainCore.UI.ViewModels.UserControls
                     await Observable.StartAsync(async () =>
                     {
                         await _taskManager.StopCurrentTask(accountId);
+                        // 2026-12-05: a pause made with the button ends by itself after 30 minutes (ManualPauseMemory).
+                        // Set AFTER StopCurrentTask, whose SetStatus(Paused) clears any entry.
+                        ManualPauseMemory.Set(accountId, DateTime.Now);
                     }, RxApp.TaskpoolScheduler);
 
                     break;
