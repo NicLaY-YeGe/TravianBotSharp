@@ -61,9 +61,16 @@ namespace MainCore.Services
                 Delay = TimeSpan.FromSeconds(30),
                 UseJitter = true,
                 BackoffType = DelayBackoffType.Exponential,
-                ShouldHandle = new PredicateBuilder<Result>()
-                   .Handle<Exception>()
-                   .HandleResult(static x => x.HasError<Retry>()),
+                // 2026-12-16 (live log 10:11:59): the Pause button cancels the token, the resulting OperationCanceledException
+                // was retried like a fault (an ERR with a stack trace and "will retry after 35 s"). A cancelled pipeline token is
+                // the user's pause (or a logout), never a reason to retry.
+                ShouldHandle = static args =>
+                {
+                    if (args.Outcome.Exception is OperationCanceledException && args.Context.CancellationToken.IsCancellationRequested)
+                        return ValueTask.FromResult(false);
+                    var retry = args.Outcome.Exception is not null || (args.Outcome.Result?.HasError<Retry>() ?? false);
+                    return ValueTask.FromResult(retry);
+                },
                 OnRetry = OnRetry
             };
 
@@ -77,6 +84,7 @@ namespace MainCore.Services
             var taskQueue = _taskManager.GetTaskQueue(accountId);
 
             var status = taskQueue.Status;
+            LogResumeIfAny(accountId, status);
             if (status == StatusEnums.Paused)
             {
                 HandleManualPause(accountId);
@@ -190,12 +198,11 @@ namespace MainCore.Services
             ResilienceContextPool.Shared.Return(context);
             ///===========================================================///
 
-            // 2026-12-14: the Pause button (and Logout) cancel this token BEFORE the account status changes:
-            // `TaskManager.StopCurrentTask` waits for the task to leave Executing (polling every 500 ms) and only then calls
-            // SetStatus(Paused). Judging by the status alone (2026-12-05 / 12-07) therefore missed the button almost every
-            // time: live 2026-12-14 10:08:22 logged "Account paused: ... ended with Cancel" and no auto-resume was armed,
-            // because this method's own SetStatus (after an awaited Telegram call) cleared the entry the button set.
-            // A cancelled token = the user's own action: log it as such and leave the status to StopCurrentTask.
+            // 2026-12-16 (live log 08:08:49, 08:11:08): StopCurrentTask cancels this token FIRST and sets Paused only after the
+            // task's Stage is Waiting (set right below), so the status can still read Online when the Cancel result is judged
+            // here. The result was then logged as a failure ("Task ... failed", "Failed to find [building at #28]", "Account
+            // paused: ... ended with Cancel") and a Telegram "paused" message was sent for the user's own Pause press. The token
+            // itself is the proof: only a pause/logout cancels it (a task's own time limits use linked tokens).
             var cancelledByUser = cts.IsCancellationRequested;
 
             task.Stage = StageEnums.Waiting;
@@ -227,9 +234,7 @@ namespace MainCore.Services
 
                 // 2026-12-05: the Pause button's StopCurrentTask sets Paused itself and the view model arms the 30-minute
                 // auto-resume right after; a second SetStatus from here, landing after that, would clear it again.
-                // 2026-12-14: not at all when the user's token cancelled the task - StopCurrentTask sets the status itself.
-                if (!(ex is OperationCanceledException && cancelledByUser) && _taskManager.GetStatus(accountId) != StatusEnums.Paused)
-                    _taskManager.SetStatus(accountId, StatusEnums.Paused);
+                if (_taskManager.GetStatus(accountId) != StatusEnums.Paused) _taskManager.SetStatus(accountId, StatusEnums.Paused);
             }
 
             if (poliResult.Result is not null)
@@ -443,6 +448,22 @@ namespace MainCore.Services
             }
         }
 
+        // 2026-12-16: pressing Resume left no line in the log (the 08:08-08:11 and 10:05-10:26 pauses could only be read from
+        // the tasks that started again). The auto-resume after 30 minutes already logs its own line, so it is skipped here.
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, StatusEnums> _lastSeenStatus = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, bool> _autoResumed = new();
+
+        private void LogResumeIfAny(AccountId accountId, StatusEnums status)
+        {
+            var had = _lastSeenStatus.TryGetValue(accountId.Value, out var before);
+            _lastSeenStatus[accountId.Value] = status;
+            if (!had || before != StatusEnums.Paused || status != StatusEnums.Online) return;
+            if (_autoResumed.TryRemove(accountId.Value, out _)) return;
+
+            using var scope = _serviceScopeFactory.CreateScope(accountId);
+            scope.ServiceProvider.GetRequiredService<IChromeBrowser>().Logger.Information("Account resumed (Resume button).");
+        }
+
         // 2026-12-05: while the account is Paused the loop still ticks; this is where a pause made with the Pause button is
         // written to the account's log (it used to leave no line at all when no task was running) and, 30 minutes later,
         // ended. Pauses caused by an error never have an entry (see ManualPauseMemory), so they are not touched here.
@@ -464,6 +485,7 @@ namespace MainCore.Services
             if (due)
             {
                 logger.Information("The manual pause is over ({Minutes} min) - resuming the account.", ManualPauseMemory.ResumeAfterMinutes);
+                _autoResumed[accountId.Value] = true;
                 _taskManager.SetStatus(accountId, StatusEnums.Online);
             }
         }
