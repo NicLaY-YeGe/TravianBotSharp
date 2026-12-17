@@ -23,6 +23,26 @@ namespace MainCore.Test.Parsers
             actual.Count.ShouldBe(5);
         }
 
+        // 2026-12-12: real capture of the Academy page while every construction slot was busy (only the gold master-builder button).
+        [Fact]
+        public void IsQueueFullPage_AcademyWithOnlyMasterBuilderButton_IsTrue()
+        {
+            _html.Load("Parsers/Upgrade/AcademyQueueFull.html");
+            MainCore.Parsers.UpgradeParser.IsQueueFullPage(_html).ShouldBeTrue();
+            MainCore.Parsers.UpgradeParser.GetUpgradeButton(_html).ShouldBeNull();
+        }
+
+        [Theory]
+        [InlineData(MarketplaceConstructed)]
+        [InlineData(CroplandConstructed)]
+        [InlineData(CroplandEmpty)]
+        [InlineData(MarketplaceWithoutResource)] // same buttons as a full queue, but with the red "not enough resources" line
+        public void IsQueueFullPage_PageWithItsNormalButtonOrAResourceShortage_IsFalse(string path)
+        {
+            _html.Load(path);
+            MainCore.Parsers.UpgradeParser.IsQueueFullPage(_html).ShouldBeFalse();
+        }
+
         [Fact]
         public void GetTimeWhenEnoughResource()
         {
