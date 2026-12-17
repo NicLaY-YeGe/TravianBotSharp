@@ -2,6 +2,13 @@
 
 Newest first. "Verification" says how far a change got: static (read/checked only), built (CI green), live (user ran it).
 
+## 2026-12-16 (evening) - A destroyed Rally Point is rebuilt automatically (code, NOT yet built or tested live)
+- User request: "if the village has no Rally Point, does it rebuild it? Important, I am away". It did not: `EssentialBuildingRules` only knew Main Building / Warehouse / Granary, and Dodge just logged `No rally point in this village, cannot dodge.`.
+- `EssentialBuildingRules.Plan` now also returns the Rally Point (slot 39, level 3) when no Rally Point exists in the merged layout and slot 39 is an empty Site. Queued FIRST so that, with every plan put on top of the list, the order in the list is Main Building, Warehouse, Granary, Rally Point (a Main Building is needed for any construction). Existing log line `Village V has no RallyPoint (destroyed?) - queued ...` covers it.
+- Tests: `EssentialBuildingRulesTest` updated (the other cases now include a Rally Point) + 2 new (only Rally Point missing; slot 39 holds something else). Static checks only.
+- Not covered: a village whose Main Building is missing waits for it first (nothing can be built without it).
+- Files: `MainCore/Commands/Features/UpgradeBuilding/EssentialBuildingRules.cs`, `MainCore.Test/Commands/Features/UpgradeBuilding/EssentialBuildingRulesTest.cs`, `docs/CHANGELOG.md`.
+
 ## 2026-12-16 - Pause button no longer logged as a failure / Telegram "paused"; Balance+Overflow send cooldown; Smithy says why (code, NOT yet built or tested live)
 From the live log 2026-12-16 00:00-10:27 (3633 INF, 16 WRN, 1 ERR).
 - **Pause race** (`TimerManager`): `StopCurrentTask` cancels the token first and sets Paused only after the task's Stage is Waiting, so the Cancel result was judged while the status still read Online -> `Task X failed`, a stray `Failed to find [building at #28]`, `Account paused: ... ended with Cancel` and a Telegram "paused" message for the user's own Pause press (08:08:49, 08:11:08). Now `cts.IsCancellationRequested` (captured before Dispose) counts as the user's pause.
