@@ -2,6 +2,14 @@
 
 Newest first. "Verification" says how far a change got: static (read/checked only), built (CI green), live (user ran it).
 
+## 2026-12-17 - Rebuild order fixed, never reordered by the flexible build order; first Main Building level finished with gold (code, NOT yet built or tested live)
+User decisions: (1) the order after a destruction is **Main Building -> Granary -> Warehouse -> Rally Point** and must not change; (2) the first Main Building level is finished with gold at once (it takes very long).
+- `EssentialBuildingRules.Plan` now returns Rally Point, Warehouse, Granary, Main Building (each queued on top, so the list reads MB, Granary, Warehouse, RP; before: Granary was above Warehouse and RP was below). Slot choice is unchanged (Granary gets the lower free slot).
+- `EssentialBuildingRules.IsEssential(type, level)`: Main Building / Granary / Warehouse / Rally Point up to level 3. `UpgradeBuildingTask` does not look behind the first job (flexible build order) while the first job is one of them. Side effect: an ordinary template job of those four types (<= level 3) that is first in the list is not bypassed either.
+- **Gold**: `CompleteImmediatelyTask.CanStart` is true, whatever the village setting says, when the construction queue holds the Main Building at level 1 with more than 1 min left (not when a Residence/Palace/Command Center is queued). `EssentialBuildingRules.IsMainBuildingFirstLevel`. The page's "finish now" completes the whole queue. A failed forced completion (no gold / no button) returns Skip (never Retry/Stop) and is not tried again for 10 min (memory only).
+- Tests: `EssentialBuildingRulesTest` (new order, `IsEssential`, `IsMainBuildingFirstLevel`). Static checks only.
+- Files: `MainCore/Commands/Features/UpgradeBuilding/EssentialBuildingRules.cs`, `MainCore/Tasks/{UpgradeBuildingTask,CompleteImmediatelyTask}.cs`, `MainCore.Test/Commands/Features/UpgradeBuilding/EssentialBuildingRulesTest.cs`, `docs/CHANGELOG.md`.
+
 ## 2026-12-16 (evening) - A destroyed Rally Point is rebuilt automatically (code, NOT yet built or tested live)
 - User request: "if the village has no Rally Point, does it rebuild it? Important, I am away". It did not: `EssentialBuildingRules` only knew Main Building / Warehouse / Granary, and Dodge just logged `No rally point in this village, cannot dodge.`.
 - `EssentialBuildingRules.Plan` now also returns the Rally Point (slot 39, level 3) when no Rally Point exists in the merged layout and slot 39 is an empty Site. Queued FIRST so that, with every plan put on top of the list, the order in the list is Main Building, Warehouse, Granary, Rally Point (a Main Building is needed for any construction). Existing log line `Village V has no RallyPoint (destroyed?) - queued ...` covers it.

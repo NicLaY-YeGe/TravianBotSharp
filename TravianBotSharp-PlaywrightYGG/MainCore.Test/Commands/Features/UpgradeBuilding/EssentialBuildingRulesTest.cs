@@ -33,7 +33,8 @@ namespace MainCore.Test.Commands.Features.UpgradeBuilding
         {
             var plans = EssentialBuildingRules.Plan(Village());
 
-            plans.Select(x => x.Type).ShouldBe([BuildingEnums.RallyPoint, BuildingEnums.Granary, BuildingEnums.Warehouse, BuildingEnums.MainBuilding]);
+            // queued in this order, each on top of the list => the list reads Main Building, Granary, Warehouse, Rally Point
+            plans.Select(x => x.Type).ShouldBe([BuildingEnums.RallyPoint, BuildingEnums.Warehouse, BuildingEnums.Granary, BuildingEnums.MainBuilding]);
             plans.ShouldAllBe(x => x.Level == EssentialBuildingRules.TargetLevel);
         }
 
@@ -55,7 +56,8 @@ namespace MainCore.Test.Commands.Features.UpgradeBuilding
 
             storage.Select(x => x.Location).Distinct().Count().ShouldBe(2);
             storage.ShouldAllBe(x => x.Location != 26 && x.Location != 39 && x.Location != 40);
-            storage.Select(x => x.Location).ShouldBe([19, 20]);
+            storage.Select(x => x.Location).OrderBy(x => x).ShouldBe([19, 20]);
+            storage.Single(x => x.Type == BuildingEnums.Granary).Location.ShouldBe(19);
         }
 
         [Fact]
@@ -95,6 +97,27 @@ namespace MainCore.Test.Commands.Features.UpgradeBuilding
             var plans = EssentialBuildingRules.Plan(village);
 
             plans.Select(x => x.Type).ShouldBe([BuildingEnums.MainBuilding]);
+        }
+
+        [Theory]
+        [InlineData(BuildingEnums.MainBuilding, 1, true)]
+        [InlineData(BuildingEnums.Granary, 3, true)]
+        [InlineData(BuildingEnums.Warehouse, 3, true)]
+        [InlineData(BuildingEnums.RallyPoint, 3, true)]
+        [InlineData(BuildingEnums.Warehouse, 4, false)]
+        [InlineData(BuildingEnums.Barracks, 1, false)]
+        public void IsEssential_OnlyTheFourUpToLevel3(BuildingEnums type, int level, bool expected)
+        {
+            EssentialBuildingRules.IsEssential(type, level).ShouldBe(expected);
+        }
+
+        [Theory]
+        [InlineData(BuildingEnums.MainBuilding, 1, true)]
+        [InlineData(BuildingEnums.MainBuilding, 2, false)]
+        [InlineData(BuildingEnums.Granary, 1, false)]
+        public void IsMainBuildingFirstLevel_OnlyLevelOneOfTheMainBuilding(BuildingEnums type, int level, bool expected)
+        {
+            EssentialBuildingRules.IsMainBuildingFirstLevel(type, level).ShouldBe(expected);
         }
 
         [Fact]

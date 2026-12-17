@@ -30,16 +30,15 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             return buildings.Count(x => x.Location >= FirstInfrastructureLocation) >= MinScannedInfrastructure;
         }
 
-        // Plans in the order they must be QUEUED when every plan is put on top of the list: Rally Point, Granary, Warehouse,
-        // then the Main Building, so the Main Building ends up first and the Rally Point last.
+        // Rebuilt jobs are put on top of the build list one after the other, so the LAST one queued ends up FIRST. User order
+        // (2026-12-17): Main Building -> Granary -> Warehouse -> Rally Point, so the plans are returned in the reverse of that:
+        // Rally Point, Warehouse, Granary, Main Building.
         // 2026-12-16 (user request): the Rally Point is essential too - without it Dodge, Oasis scout, Park troops and every
         // troop send are impossible, and nobody may be watching when it is destroyed. It stands on slot 39.
         public static List<EssentialPlan> Plan(IReadOnlyCollection<BuildingItem> buildings)
         {
             var plans = new List<EssentialPlan>();
             if (!IsLayoutScanned(buildings)) return plans;
-
-            var taken = new HashSet<int>();
 
             if (!buildings.Any(x => x.Type == BuildingEnums.RallyPoint))
             {
@@ -50,6 +49,9 @@ namespace MainCore.Commands.Features.UpgradeBuilding
                 }
             }
 
+            // Free slots are handed out Granary first (lower slot), but queued Warehouse first (see above).
+            var taken = new HashSet<int>();
+            var storage = new Dictionary<BuildingEnums, EssentialPlan>();
             foreach (var type in new[] { BuildingEnums.Granary, BuildingEnums.Warehouse })
             {
                 if (buildings.Any(x => x.Type == type)) continue;
@@ -64,8 +66,10 @@ namespace MainCore.Commands.Features.UpgradeBuilding
                 if (site is null) continue;
 
                 taken.Add(site.Location);
-                plans.Add(new EssentialPlan(type, site.Location, TargetLevel));
+                storage[type] = new EssentialPlan(type, site.Location, TargetLevel);
             }
+            if (storage.TryGetValue(BuildingEnums.Warehouse, out var warehousePlan)) plans.Add(warehousePlan);
+            if (storage.TryGetValue(BuildingEnums.Granary, out var granaryPlan)) plans.Add(granaryPlan);
 
             if (!buildings.Any(x => x.Type == BuildingEnums.MainBuilding))
             {
@@ -77,6 +81,21 @@ namespace MainCore.Commands.Features.UpgradeBuilding
             }
 
             return plans;
+        }
+
+        // 2026-12-17 (user decision): the order of these four must never change. The flexible build order (build something
+        // else when the first job waits for resources) therefore leaves a first job that is one of them alone.
+        public static bool IsEssential(BuildingEnums type, int level)
+        {
+            return level <= TargetLevel
+                && type is BuildingEnums.MainBuilding or BuildingEnums.Granary or BuildingEnums.Warehouse or BuildingEnums.RallyPoint;
+        }
+
+        // The first Main Building level takes very long to build (no Main Building = the slow base build time), so it is
+        // finished with gold at once (user decision 2026-12-17). `level` is the level shown in the construction queue.
+        public static bool IsMainBuildingFirstLevel(BuildingEnums type, int level)
+        {
+            return type == BuildingEnums.MainBuilding && level <= 1;
         }
     }
 }
