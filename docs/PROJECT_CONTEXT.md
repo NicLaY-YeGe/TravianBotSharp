@@ -267,6 +267,11 @@ The Park troops hold (`ParkTroopsMemory.OasisHoldUntil`, settings `ParkTroopsOas
 ## 2026-12-14 addendum: Pause button vs. TimerManager
 `TimerManager.Execute` treats a Cancel result (or `OperationCanceledException`) with a cancelled `CancellationTokenSource` as the user's own Pause / Logout (`cancelledByUser`): Information line, no `NotifyPaused`, no own `SetStatus` (`TaskManager.StopCurrentTask` sets Paused after the task left Executing; the button arms `ManualPauseMemory` after that). A status-only check misses it because the status changes later than the result arrives. Not built, not live.
 
+## 2026-12-18 addendum: never-attack list, counter-strike
+
+- Never-attack: `NeverAttackRules`/`NeverAttackStore` (JSON, per account); the check lives in `SendTroopsCommand.HandleAsync` (attack/raid only). UI text box in Account Setting.
+- Counter-strike: `CounterStrikeRules` (pure maths), `CounterStrikeMemory` (own travel time per origin, fired strikes), `CounterStrikePlanTask` / `CounterStrikeSendTask` (both registered in `CustomServiceScopeFactory`; plan queued in `UpdateStorageCommand` and `UpdateVillageListCommand` next to Dodge; send task is `IsAttackPriority`). `SendTroopsCommand` got `ConfirmAt`, `ConfirmMaxLateSeconds`, `OnTravelSeconds`. Server speed cancels out of the timing (his way home and ours scale with the same speed), so auto mode needs only our measured travel time; typed speed is the safe option. Tournament Square is ignored by decision.
+
 ## 2026-12-15 addendum: Oasis scout memory, exhausted runs, late Park return
 `OasisScoutMemory` (memory only, village + coordinate, cleared when the village settings are saved) keeps oases that were found not sendable out of the next runs (`OasisScoutRules.SkipUntil`: occupied 6 h, too strong 60 min, hero away over the troop limit 10 min). A run that ends without troops and hero waits >= 25 min (`OasisScoutRules.ExhaustedRun`). Park troops logs a Warning when the trip outlasts the offline stretch (`ParkTroopsRules.LateBy`); the re-login after an idle reload is a `PlannedWaitError`. Not built, not live.
 Lazy paging (2026-12-15): `ToSurroundingReportPageCommand` takes a `Page`; `SurroundingReportParser.HasNextPage` / `MergeUnique`. Not built, not live.

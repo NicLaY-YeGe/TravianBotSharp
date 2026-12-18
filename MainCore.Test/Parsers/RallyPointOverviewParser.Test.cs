@@ -121,6 +121,24 @@ namespace MainCore.Test.Parsers
             attack.Headline.ShouldContain("attacks");
         }
 
+        // 2026-12-18 (counter-strike): the attacker's ORIGIN is on the row - tile id from the role link,
+        // coordinates from th.coords (bidi marks + U+2212 minus in the raw page).
+        [Fact]
+        public void GetIncomingMovements_ReadsTheAttackersOrigin()
+        {
+            _html.Load(RaidAndAttackPage);
+
+            var movements = MainCore.Parsers.RallyPointOverviewParser.GetIncomingMovements(_html);
+
+            var attack = movements.Single(x => x.Kind == MainCore.Parsers.RallyPointOverviewParser.IncomingKind.Attack);
+            attack.OriginX.ShouldBe(47);
+            attack.OriginY.ShouldBe(-85);
+            attack.OriginTileId.ShouldBe(114533);
+            var raid = movements.Single(x => x.Kind == MainCore.Parsers.RallyPointOverviewParser.IncomingKind.Raid);
+            raid.OriginTileId.ShouldBe(81236);
+            raid.OriginX.ShouldNotBe(null);
+        }
+
         [Fact]
         public void GetIncomingAttackSeconds_IgnoresRaids()
         {

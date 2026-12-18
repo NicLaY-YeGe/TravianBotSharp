@@ -48,6 +48,31 @@ namespace MainCore.Commands.Features.OasisScout
         public const int MinCandidates = 8;
         public const int MaxExtraPages = 2;
 
+        // 2026-12-18 (user request): oases the user typed in Account Setting are candidates in addition to the
+        // ones found in the surrounding reports. Same tile -> kept once (report entry wins, it has the same distance);
+        // never-attack coordinates are dropped here so their tile is not even opened; typed oases are NOT cut by the
+        // max distance (the user chose them on purpose); the result is nearest first like the report list.
+        public static IReadOnlyList<(int X, int Y, double Distance)> MergeTyped(
+            IReadOnlyList<(int X, int Y, double Distance)> fromReports,
+            IEnumerable<(int X, int Y)> typed,
+            int villageX,
+            int villageY,
+            Func<int, int, bool> isNeverAttack)
+        {
+            var result = fromReports.Where(c => !isNeverAttack(c.X, c.Y)).ToList();
+            var known = result.Select(c => (c.X, c.Y)).ToHashSet();
+
+            foreach (var (x, y) in typed)
+            {
+                if (isNeverAttack(x, y) || !known.Add((x, y))) continue;
+                var dx = x - villageX;
+                var dy = y - villageY;
+                result.Add((x, y, Math.Sqrt((double)dx * dx + (double)dy * dy)));
+            }
+
+            return result.OrderBy(c => c.Distance).ToList();
+        }
+
         public static bool NeedsMorePages(int candidates, int extraPagesRead, bool hasNextPage)
             => hasNextPage && candidates < MinCandidates && extraPagesRead < MaxExtraPages;
 

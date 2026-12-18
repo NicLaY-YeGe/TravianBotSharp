@@ -321,6 +321,7 @@ namespace MainCore.Services
         // Defensive + session tasks: run as soon as they are due, ahead of ordinary tasks.
         private static bool IsAttackPriority(BaseTask task) =>
             task is DodgeTroopTask.Task
+                or CounterStrikeSendTask.Task
                 or DefendDonateTask.Task
                 or RecallTroopTask.Task
                 or LoginTask.Task

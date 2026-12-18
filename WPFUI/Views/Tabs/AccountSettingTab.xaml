@@ -97,6 +97,23 @@
                         <uc:AmountInputUc x:Name="ScoutAutoAttackTroop9" Text="Troop slot 9 (tribe order) - amount to send" Unit="" />
                         <uc:AmountInputUc x:Name="ScoutAutoAttackTroop10" Text="Troop slot 10 (tribe order) - amount to send" Unit="" />
 
+                        <TextBlock HorizontalAlignment="Left" TextWrapping="Wrap" Text="Counter-strike (catch the attacker's army when it walks home)" VerticalAlignment="Center" FontWeight="Bold" Margin="0,8,0,0" />
+                        <CheckBox x:Name="EnableCounterStrike" Content="When a village is attacked, read the attacker's origin from the Rally Point, work out the second his slow (catapult) army is back home and send the troops below so they arrive there right after it (Tournament Square ignored; the bot must be awake - uses the attack wake setting)" />
+                        <uc:AmountInputUc x:Name="CounterStrikeVillageId" Text="Send from this village (Village.Id, see Villages tab; 0 = off)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop1" Text="Troop slot 1 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop2" Text="Troop slot 2 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop3" Text="Troop slot 3 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop4" Text="Troop slot 4 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop5" Text="Troop slot 5 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop6" Text="Troop slot 6 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop7" Text="Troop slot 7 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop8" Text="Troop slot 8 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop9" Text="Troop slot 9 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeTroop10" Text="Troop slot 10 (tribe order) - amount to send (no catapults / rams!)" Unit="" />
+                        <uc:AmountInputUc x:Name="CounterStrikeMaxLateSeconds" Text="Arrive at most this many seconds after his army is home" Unit="s" />
+                        <uc:AmountInputUc x:Name="CounterStrikeServerSpeed" Text="Server speed (0 = work it out automatically; typed value is safest, e.g. 3, 5, 100)" Unit="x" />
+                        <uc:AmountInputUc x:Name="CounterStrikeEnemySpeed" Text="Attacker's slowest unit, fields per hour (3 = catapult)" Unit="f/h" />
+
                         <TextBlock HorizontalAlignment="Left" TextWrapping="Wrap" Text="Hammer village supply" VerticalAlignment="Center" FontWeight="Bold" Margin="0,8,0,0" />
                         <uc:AmountInputUc x:Name="HammerVillageId" Text="Hammer village (Village.Id, see Villages tab)" Unit="" />
                         <uc:AmountInputUc x:Name="HammerReservePercent" Text="Never send below this % of hammer's own stock" Unit="%" />
@@ -106,6 +123,20 @@
                     <StackPanel>
                         <TextBlock HorizontalAlignment="Left" TextWrapping="Wrap" Text="Chrome settings" VerticalAlignment="Center" FontWeight="Bold" />
                         <CheckBox x:Name="HeadlessChrome" Content="Use headless chrome" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{DynamicResource Box}">
+                    <StackPanel>
+                        <TextBlock HorizontalAlignment="Left" TextWrapping="Wrap" Text="Oasis scout - extra oases (coordinates)" VerticalAlignment="Center" FontWeight="Bold" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,4" Text="One coordinate per line, e.g. -54|40. Oasis scout visits these tiles in addition to the oases found in the surrounding reports, reads the animals and decides exactly as it does for the others (nearest first, the max distance setting does not cut this list). Coordinates on the never-attack list are skipped. Press Save." />
+                        <TextBox x:Name="OasisListText" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="80" MaxHeight="200" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{DynamicResource Box}">
+                    <StackPanel>
+                        <TextBlock HorizontalAlignment="Left" TextWrapping="Wrap" Text="Never attack (coordinates)" VerticalAlignment="Center" FontWeight="Bold" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,4" Text="One coordinate per line, e.g. 12|-34 (a note after it is fine, # starts a comment). The bot never sends an attack or raid there - oases included, Raid List, Oasis Scout, Sync and Wave Attack alike. Reinforcements are not blocked. Press Save." />
+                        <TextBox x:Name="NeverAttackText" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="80" MaxHeight="200" />
                     </StackPanel>
                 </Border>
                 <Border Style="{DynamicResource Box}">

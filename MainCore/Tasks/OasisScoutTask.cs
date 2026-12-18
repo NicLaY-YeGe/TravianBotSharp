@@ -45,6 +45,9 @@ namespace MainCore.Tasks
         private static async ValueTask<Result> HandleAsync(
             Task task,
             ISettingService settingService,
+            AppDbContext context,
+            IOasisCoordinateStore oasisCoordinateStore,
+            INeverAttackStore neverAttackStore,
             IChromeBrowser browser,
             ToSurroundingReportPageCommand.Handler toSurroundingReportPageCommand,
             ToMapTileCommand.Handler toMapTileCommand,
@@ -77,6 +80,12 @@ namespace MainCore.Tasks
             // per ten minutes for the whole account. A health page that cannot be read is treated as
             // "not safe to send" for this run (never as healthy); defensive/secondary rule: it never
             // fails the task (CLAUDE.md rule 4), only a closed browser or a user pause pass through.
+            //
+            // 2026-12-18 (user report: "kahraman ölüyken diğer askerler vaha yağmasına çıkmıyor"): the gate used to end the whole
+            // run, so with a dead / weak hero the ordinary troops stayed home too. Now it only takes the HERO out of the run
+            // (heroBlockedByHealth -> heroAway below): empty oases still get their troops, animal oases get the animal troops
+            // when those are configured. A health reading that fails is still never taken as "healthy".
+            var heroBlockedByHealth = false;
             var minHeroHealthPercent = settingService.ByName(task.AccountId, AccountSettingEnums.MinHeroHealthPercent);
             if (minHeroHealthPercent > 0)
             {
@@ -88,20 +97,18 @@ namespace MainCore.Tasks
                         return Result.Fail(healthResult.Errors);
                     }
 
-                    task.ExecuteAt = DateTime.Now.AddMinutes(HeroHealthGate.FailedReadRecheckMinutes);
+                    heroBlockedByHealth = true;
                     logger.Warning(
-                        "Oasis scout: could not read the hero's health ({Error}) - not sending anything now, looking again at {Time:HH:mm}.",
-                        healthResult.Errors.FirstOrDefault()?.Message, task.ExecuteAt);
-                    return Result.Ok();
+                        "Oasis scout: could not read the hero's health ({Error}) - the hero stays home this run, the troops go on.",
+                        healthResult.Errors.FirstOrDefault()?.Message);
                 }
 
-                if (HeroHealthGate.IsBelowMinimum(healthResult.Value, minHeroHealthPercent))
+                else if (HeroHealthGate.IsBelowMinimum(healthResult.Value, minHeroHealthPercent))
                 {
-                    task.ExecuteAt = DateTime.Now.AddMinutes(HeroHealthGate.RecheckMinutes);
+                    heroBlockedByHealth = true;
                     logger.Information(
-                        "Oasis scout: hero health {HealthPercent}% is below the configured minimum {MinPercent}% - skipping this run, looking again at {Time:HH:mm}.",
-                        healthResult.Value, minHeroHealthPercent, task.ExecuteAt);
-                    return Result.Ok();
+                        "Oasis scout: hero health {HealthPercent}% is below the configured minimum {MinPercent}% - the hero stays home this run, the troops go on.",
+                        healthResult.Value, minHeroHealthPercent);
                 }
             }
 
@@ -139,6 +146,17 @@ namespace MainCore.Tasks
 
                 coordinates = SurroundingReportParser.MergeUnique(
                     coordinates.Concat(SurroundingReportParser.GetUniqueOasisCoordinates(browser.Html, maxDistance)), maxDistance);
+            }
+
+            // 2026-12-18 (user request): typed oasis coordinates join the candidates (and never-attack ones leave them).
+            var village = context.Villages.FirstOrDefault(v => v.Id == villageId.Value);
+            var typedOases = oasisCoordinateStore.GetCoordinates(task.AccountId);
+            var beforeMerge = coordinates.Count;
+            coordinates = OasisScoutRules.MergeTyped(coordinates, typedOases, village?.X ?? 0, village?.Y ?? 0,
+                (cx, cy) => neverAttackStore.IsBlocked(task.AccountId, cx, cy));
+            if (typedOases.Count > 0)
+            {
+                logger.Information("Oasis scout in {VillageId}: {Typed} typed oasis coordinate(s) in the list, candidates {Before} -> {After}.", villageId, typedOases.Count, beforeMerge, coordinates.Count);
             }
 
             if (extraPages > 0)
@@ -181,7 +199,7 @@ namespace MainCore.Tasks
             // logged as "failed - Bot skip this task" (the real reason was the second error and was never printed). Once the
             // hero is away (sent now, or reported unavailable) the animal oases of this run are skipped without any page visit;
             // empty oases are unaffected (they use troops).
-            var heroAway = false;
+            var heroAway = heroBlockedByHealth;
             var heroPowerUnreadable = false;
 
             // 2026-12-12: troop slots found too short this run (Raid list / Park troops use the same troops). No further page
@@ -349,7 +367,7 @@ namespace MainCore.Tasks
                     // 2) Troops (2026-11-02): the hero is away, too weak for these animals, or could not be sent.
                     if (!animalTroopsConfigured)
                     {
-                        if (heroAway) logger.Information("Oasis scout: ({X}|{Y}) has animals, but the hero is already away this run - skipping.", x, y);
+                        if (heroAway) logger.Information("Oasis scout: ({X}|{Y}) has animals, but the hero is {Why} and no animal troops are configured - skipping.", x, y, heroBlockedByHealth ? "not fit (health)" : "already away this run");
                         if (heroRejectedAnimals) OasisScoutMemory.Remember(villageId.Value, x, y, OasisScoutRules.SkipKind.TooStrong, DateTime.Now);
                         continue;
                     }

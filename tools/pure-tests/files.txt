@@ -18,6 +18,7 @@ MainCore/Commands/Features/CropScan/CropScanCoordinateRules.cs
 MainCore.Test/Parsers/CropOasisTileParserTest.cs
 MainCore.Test/Commands/Features/CropScan/CropScanCoordinateRulesTest.cs
 MainCore/Enums/TroopEnums.cs
+MainCore/Models/RallyPointTroopSlots.cs
 MainCore/Enums/TribeEnums.cs
 MainCore/Parsers/ReportTroopTableParser.cs
 MainCore/Commands/Features/RaidReport/CombatPower.cs
@@ -128,3 +129,7 @@ MainCore.Test/Commands/Features/VillageSort/VillageSortRulesTest.cs
 MainCore/Parsers/ProfileVillagesParser.cs
 MainCore.Test/Parsers/ProfileVillagesParserTest.cs
 MainCore/Commands/Features/VillageSort/VillagePopulationStore.cs
+MainCore/Commands/Features/NeverAttack/NeverAttackRules.cs
+MainCore.Test/Commands/Features/NeverAttack/NeverAttackRulesTest.cs
+MainCore/Commands/Features/CounterStrike/CounterStrikeRules.cs
+MainCore.Test/Commands/Features/CounterStrike/CounterStrikeRulesTest.cs

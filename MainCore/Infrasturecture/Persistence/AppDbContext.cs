@@ -88,6 +88,21 @@ namespace MainCore.Infrasturecture.Persistence
             {AccountSettingEnums.EnableAttackCheck, 1 },
             {AccountSettingEnums.TrainOfflineCoverMaxMinutes, 180 },
             {AccountSettingEnums.HeroResourceReserve, 0 },
+            {AccountSettingEnums.EnableCounterStrike, 0 },
+            {AccountSettingEnums.CounterStrikeVillageId, 0 },
+            {AccountSettingEnums.CounterStrikeTroop1, 0 },
+            {AccountSettingEnums.CounterStrikeTroop2, 0 },
+            {AccountSettingEnums.CounterStrikeTroop3, 0 },
+            {AccountSettingEnums.CounterStrikeTroop4, 0 },
+            {AccountSettingEnums.CounterStrikeTroop5, 0 },
+            {AccountSettingEnums.CounterStrikeTroop6, 0 },
+            {AccountSettingEnums.CounterStrikeTroop7, 0 },
+            {AccountSettingEnums.CounterStrikeTroop8, 0 },
+            {AccountSettingEnums.CounterStrikeTroop9, 0 },
+            {AccountSettingEnums.CounterStrikeTroop10, 0 },
+            {AccountSettingEnums.CounterStrikeMaxLateSeconds, 3 },
+            {AccountSettingEnums.CounterStrikeServerSpeed, 0 },
+            {AccountSettingEnums.CounterStrikeEnemySpeed, 3 },
         }.ToImmutableDictionary();
 
         // All 24 bits set (hour 0 .. hour 23) = no restriction, matches pre-existing behavior

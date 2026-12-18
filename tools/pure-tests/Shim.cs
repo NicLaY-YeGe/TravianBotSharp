@@ -9,6 +9,7 @@ global using MainCore.Enums;
 global using MainCore.Parsers;
 global using Xunit;
 global using Shouldly;
+global using MainCore.Models;
 
 namespace StronglyTypedIds
 {
@@ -39,6 +40,13 @@ namespace Shouldly
 
         public static void ShouldBe<T>(this T? actual, T? expected, string? customMessage = null)
         {
+            // Like real Shouldly: two collections compare by their elements, not by reference.
+            if (actual is System.Collections.IEnumerable ea && expected is System.Collections.IEnumerable ee && actual is not string)
+            {
+                if (!ea.Cast<object?>().SequenceEqual(ee.Cast<object?>()))
+                    throw new ShouldAssertException($"expected {Fmt(expected)} but was {Fmt(actual)}");
+                return;
+            }
             if (!EqualityComparer<T?>.Default.Equals(actual, expected))
                 throw new ShouldAssertException($"expected {Fmt(expected)} but was {Fmt(actual)}");
         }
@@ -48,6 +56,23 @@ namespace Shouldly
             if (ignoreOrder) { a = a.OrderBy(x => x?.GetHashCode()).ToList(); e = e.OrderBy(x => x?.GetHashCode()).ToList(); }
             if (!a.SequenceEqual(e)) throw new ShouldAssertException($"expected {Fmt(e)} but was {Fmt(a)}");
         }
+        // Added 2026-12-17: the plain Shouldly string assertions the newer tests use.
+        public static void ShouldContain(this string? actual, string expected, string? customMessage = null)
+        { if (actual is null || !actual.Contains(expected, StringComparison.Ordinal)) throw new ShouldAssertException($"expected \"{actual}\" to contain \"{expected}\""); }
+        public static void ShouldNotContain(this string? actual, string expected, string? customMessage = null)
+        { if (actual is not null && actual.Contains(expected, StringComparison.Ordinal)) throw new ShouldAssertException($"expected \"{actual}\" not to contain \"{expected}\""); }
+        public static void ShouldStartWith(this string? actual, string expected, string? customMessage = null)
+        { if (actual is null || !actual.StartsWith(expected, StringComparison.Ordinal)) throw new ShouldAssertException($"expected \"{actual}\" to start with \"{expected}\""); }
+        public static void ShouldNotBe<T>(this T? actual, T? notExpected, string? customMessage = null)
+        { if (EqualityComparer<T?>.Default.Equals(actual, notExpected)) throw new ShouldAssertException($"expected not {Fmt(notExpected)}"); }
+        public static void ShouldBeGreaterThan<T>(this T actual, T expected) where T : IComparable<T>
+        { if (actual.CompareTo(expected) <= 0) throw new ShouldAssertException($"expected {Fmt(actual)} > {Fmt(expected)}"); }
+        public static void ShouldBeLessThan<T>(this T actual, T expected) where T : IComparable<T>
+        { if (actual.CompareTo(expected) >= 0) throw new ShouldAssertException($"expected {Fmt(actual)} < {Fmt(expected)}"); }
+        // Collection-expression arguments ([1, 2, 3]) are ambiguous between the two generic ShouldBe
+        // overloads above; this non-generic one wins overload resolution (added 2026-12-17).
+        public static void ShouldBe(this IEnumerable<int>? actual, int[] expected)
+        { if (!actual!.SequenceEqual(expected)) throw new ShouldAssertException($"expected {Fmt(expected)} but was {Fmt(actual)}"); }
         public static void ShouldBeTrue(this bool actual) { if (!actual) throw new ShouldAssertException("expected true"); }
         public static void ShouldBeFalse(this bool actual) { if (actual) throw new ShouldAssertException("expected false"); }
         public static void ShouldBeNull<T>(this T? actual) { if (actual is not null) throw new ShouldAssertException($"expected null but was {Fmt(actual)}"); }

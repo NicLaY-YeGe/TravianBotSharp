@@ -87,6 +87,12 @@ namespace MainCore.Commands.Update
                         taskManager.Add(dodgeTask);
                     }
 
+                    var counterStrikeTask = new CounterStrikePlanTask.Task(accountId, village.Id);
+                    if (counterStrikeTask.CanStart(context) && !taskManager.IsExist<CounterStrikePlanTask.Task>(accountId, village.Id))
+                    {
+                        taskManager.Add(counterStrikeTask);
+                    }
+
                     var defendDonateTask = new DefendDonateTask.Task(accountId, village.Id);
                     if (defendDonateTask.CanStart(context) && !taskManager.IsExist<DefendDonateTask.Task>(accountId, village.Id))
                     {

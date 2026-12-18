@@ -45,15 +45,45 @@ namespace MainCore.Commands.Features.SyncAttack
             // only when the page has the drop-down and offers the value: it is absent for a
             // movement without catapults and for a raid (catapults do not fire in a raid), and
             // the offered list depends on the Rally Point level. Never a reason to fail the send.
-            int CatapultTarget = 0) : IVillageCommand;
+            int CatapultTarget = 0,
+            // 2026-12-18 (counter-strike): when set, the final Confirm click is held back until this local
+            // time (form filled and the confirmation screen already open, the button resolved), then clicked.
+            // Never clicked early. If it is already later than ConfirmAt + ConfirmMaxLateSeconds the send is
+            // ABANDONED (Skip, nothing sent) - an arrival outside the allowed window is worse than none.
+            DateTime? ConfirmAt = null,
+            double ConfirmMaxLateSeconds = 0,
+            // Our own travel time to the target, measured on the confirmation screen (seconds).
+            Action<double>? OnTravelSeconds = null) : IVillageCommand;
 
         private static async ValueTask<Result<DateTime?>> HandleAsync(
             Command command,
             IChromeBrowser browser,
             ToRallyPointOverviewCommand.Handler toRallyPointOverviewCommand,
+            AppDbContext context,
+            INeverAttackStore neverAttackStore,
             ILogger logger,
             CancellationToken cancellationToken)
         {
+            // 2026-12-18 (user request): coordinates on the "never attack" list are refused here,
+            // the one place every attack / raid send passes through (Raid List, Oasis Scout, Scout
+            // auto attack, Sync / Wave Attack, ...) - even an oasis, even a plan the user typed.
+            // Reinforcements (Dodge, Supply) are not attacks and stay allowed.
+            // Skip, not Retry: retrying a forbidden target can never succeed.
+            if (command.EventType is RallyPointEventTypeEnums.AttackNormal or RallyPointEventTypeEnums.AttackRaid)
+            {
+                var accountIdRaw = context.Villages
+                    .Where(x => x.Id == command.VillageId.Value)
+                    .Select(x => (int?)x.AccountId)
+                    .FirstOrDefault();
+                if (accountIdRaw is not null
+                    && neverAttackStore.IsBlocked(new AccountId(accountIdRaw.Value), command.X, command.Y))
+                {
+                    logger.Warning("Village {VillageId}: send to ({X}|{Y}) BLOCKED - the coordinate is on the never-attack list.", command.VillageId, command.X, command.Y);
+                    return Skip.Error.WithError(
+                        $"Village {command.VillageId}: ({command.X}|{command.Y}) is on the never-attack list, the attack was not sent.");
+                }
+            }
+
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             if (command.TimeoutSeconds is > 0) deadline.CancelAfter(TimeSpan.FromSeconds(command.TimeoutSeconds.Value));
 
@@ -104,7 +134,14 @@ namespace MainCore.Commands.Features.SyncAttack
             ILogger logger,
             CancellationToken cancellationToken)
         {
-            var (villageId, x, y, eventType, troopAmounts, confirm, includeHero, _, catapultTarget) = command;
+            var villageId = command.VillageId;
+            var x = command.X;
+            var y = command.Y;
+            var eventType = command.EventType;
+            var troopAmounts = command.TroopAmounts;
+            var confirm = command.Confirm;
+            var includeHero = command.IncludeHero;
+            var catapultTarget = command.CatapultTarget;
 
             foreach (var (slot, amount) in troopAmounts)
             {
@@ -181,6 +218,13 @@ namespace MainCore.Commands.Features.SyncAttack
                 arrivalTime = DateTimeOffset.FromUnixTimeSeconds(arrival.Value).LocalDateTime;
             }
 
+            if (command.OnTravelSeconds is not null)
+            {
+                var measured = RallyPointSendTroopsParser.GetTravelSeconds(browser.Html)
+                    ?? (arrivalTime is null ? null : (double?)(arrivalTime.Value - DateTime.Now).TotalSeconds);
+                if (measured is > 0) command.OnTravelSeconds(measured.Value);
+            }
+
             if (!confirm)
             {
                 logger.Information("Probed village {VillageId} -> ({X}|{Y}): would arrive at {ArrivalTime}.", villageId, x, y, arrivalTime);
@@ -197,8 +241,18 @@ namespace MainCore.Commands.Features.SyncAttack
                 if (targetResult.IsFailed) return Result.Fail(targetResult.Errors);
             }
 
-            var confirmResult = await ClickConfirm(browser, cancellationToken);
-            if (confirmResult.IsFailed) return Result.Fail(confirmResult.Errors);
+            Result confirmResult;
+            if (command.ConfirmAt is { } confirmAt)
+            {
+                var timedResult = await ClickConfirmAt(browser, toRallyPointOverviewCommand, villageId, confirmAt, command.ConfirmMaxLateSeconds, logger, cancellationToken);
+                if (timedResult.IsFailed) return Result.Fail(timedResult.Errors);
+                confirmResult = timedResult;
+            }
+            else
+            {
+                confirmResult = await ClickConfirm(browser, cancellationToken);
+                if (confirmResult.IsFailed) return Result.Fail(confirmResult.Errors);
+            }
 
             // Verify the final "Confirm" click was actually accepted - per CLAUDE.md §2e this is
             // exactly the class of bug that made SmithyUpgradeCommand silently do nothing. A
@@ -299,6 +353,39 @@ namespace MainCore.Commands.Features.SyncAttack
             new SelectElement(element).SelectByValue($"{target}");
             logger.Information("Village {VillageId}: catapult target set to {Target}.", villageId, (CatapultTargetEnums)target);
             return Result.Ok();
+        }
+
+        // Counter-strike: resolve the button FIRST, wait for the exact moment, click. Past the allowed lateness the
+        // movement is dropped (back to the Rally Point, nothing sent) and a Skip is returned.
+        private static async Task<Result> ClickConfirmAt(
+            IChromeBrowser browser,
+            ToRallyPointOverviewCommand.Handler toRallyPointOverviewCommand,
+            VillageId villageId,
+            DateTime confirmAt,
+            double maxLateSeconds,
+            ILogger logger,
+            CancellationToken cancellationToken)
+        {
+            var node = RallyPointSendTroopsParser.GetConfirmButton(browser.Html);
+            if (node is null) return Retry.Error.WithError("Cannot find the confirm button.");
+
+            var (_, isFailed, element, errors) = await browser.GetElement(By.XPath(node.StableXPath()), cancellationToken);
+            if (isFailed) return Result.Fail(errors);
+
+            var wait = confirmAt - DateTime.Now;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken);
+
+            var late = (DateTime.Now - confirmAt).TotalSeconds;
+            if (late > maxLateSeconds)
+            {
+                logger.Warning("Village {VillageId}: timed send is {Late:0.0} s past its click time (limit {Limit:0.0} s) - abandoned, nothing was sent.", villageId, late, maxLateSeconds);
+                await toRallyPointOverviewCommand.HandleAsync(new(villageId), cancellationToken);
+                return Skip.Error.WithError($"Village {villageId}: timed send abandoned, {late:0.0} s past the click time.");
+            }
+
+            var clickResult = await browser.Click(element, cancellationToken);
+            logger.Information("Village {VillageId}: timed confirm clicked {Late:0.00} s after its planned time.", villageId, Math.Max(0, late));
+            return clickResult;
         }
 
         private static async Task<Result> ClickConfirm(IChromeBrowser browser, CancellationToken cancellationToken)

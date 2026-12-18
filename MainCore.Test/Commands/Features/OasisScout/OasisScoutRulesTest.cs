@@ -4,6 +4,28 @@ namespace MainCore.Test.Commands.Features.OasisScout
 {
     public class OasisScoutRulesTest
     {
+        [Fact]
+        public void MergeTyped_AddsTypedOases_NearestFirst_NoDuplicates_DropsNeverAttack()
+        {
+            var fromReports = new List<(int X, int Y, double Distance)> { (3, 4, 5.0), (10, 0, 10.0) };
+
+            var merged = OasisScoutRules.MergeTyped(fromReports, new[] { (3, 4), (0, 2), (50, 0), (10, 0) }, 0, 0, (x, y) => (x, y) == (10, 0));
+
+            merged.Count.ShouldBe(3);
+            merged[0].X.ShouldBe(0);
+            merged[1].X.ShouldBe(3);
+            merged[2].X.ShouldBe(50);
+            merged[0].Distance.ShouldBe(2.0);
+        }
+
+        [Fact]
+        public void MergeTyped_EmptyTyped_KeepsReportList()
+        {
+            var fromReports = new List<(int X, int Y, double Distance)> { (3, 4, 5.0) };
+
+            OasisScoutRules.MergeTyped(fromReports, Array.Empty<(int X, int Y)>(), 0, 0, (_, _) => false).Count.ShouldBe(1);
+        }
+
         private static readonly DateTime Now = new(2026, 11, 25, 20, 0, 0);
 
         [Theory]

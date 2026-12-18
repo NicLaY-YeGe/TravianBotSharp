@@ -119,7 +119,17 @@ namespace MainCore.Parsers
             Raid,
         }
 
-        public sealed record IncomingMovement(IncomingKind Kind, int Seconds, string Headline);
+        // 2026-12-18 (counter-strike): the row also names WHERE the attack comes from. Confirmed on the
+        // real capture IncomingRaidAndAttack.html: <td class="role"> links the attacker's village tile
+        // (/karte.php?d=114533) and <th class="coords"> holds its coordinates "(47|-85)" (bidi marks +
+        // U+2212 minus, normalised here). Optional so every existing positional call keeps compiling.
+        public sealed record IncomingMovement(
+            IncomingKind Kind,
+            int Seconds,
+            string Headline,
+            int? OriginX = null,
+            int? OriginY = null,
+            int? OriginTileId = null);
 
         // Every hostile incoming movement (attack or raid) with its countdown. Rows without a
         // readable, positive countdown are left out.
@@ -157,10 +167,40 @@ namespace MainCore.Parsers
                     .FirstOrDefault(x => x.GetAttributeValue("class", "").Contains("troopHeadline"));
                 var headlineText = headline is null ? "" : TravianCoordinateText.Normalize(headline.InnerText);
 
-                result.Add(new IncomingMovement(kind, seconds, headlineText));
+                var (originX, originY) = ParseOriginCoordinates(table);
+                var originTileId = ParseOriginTileId(table);
+
+                result.Add(new IncomingMovement(kind, seconds, headlineText, originX, originY, originTileId));
             }
 
             return result;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex CoordinatePair = new(
+            @"\((?<x>-?\d{1,4})\|(?<y>-?\d{1,4})\)",
+            System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        private static (int? X, int? Y) ParseOriginCoordinates(HtmlNode table)
+        {
+            var cell = table.Descendants("th")
+                .FirstOrDefault(x => x.GetAttributeValue("class", "").Contains("coords"));
+            if (cell is null) return (null, null);
+
+            var match = CoordinatePair.Match(TravianCoordinateText.Normalize(cell.InnerText));
+            if (!match.Success) return (null, null);
+
+            return (int.Parse(match.Groups["x"].Value), int.Parse(match.Groups["y"].Value));
+        }
+
+        private static int? ParseOriginTileId(HtmlNode table)
+        {
+            var role = table.Descendants("td")
+                .FirstOrDefault(x => x.GetAttributeValue("class", "").Split(' ').Contains("role"));
+            var href = role?.Descendants("a").Select(x => x.GetAttributeValue("href", "")).FirstOrDefault(h => h.Contains("d="));
+            if (href is null) return null;
+
+            var match = System.Text.RegularExpressions.Regex.Match(href, @"[?&]d=(\d+)");
+            return match.Success ? int.Parse(match.Groups[1].Value) : null;
         }
 
         // Seconds remaining until the soonest incoming ATTACK lands (raids are ignored), if this

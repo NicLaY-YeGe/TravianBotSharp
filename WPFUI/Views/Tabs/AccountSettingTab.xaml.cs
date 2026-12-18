@@ -60,8 +60,25 @@ namespace WPFUI.Views.Tabs
                 this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.ScoutAutoAttackTroop8, v => v.ScoutAutoAttackTroop8.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.ScoutAutoAttackTroop9, v => v.ScoutAutoAttackTroop9.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.ScoutAutoAttackTroop10, v => v.ScoutAutoAttackTroop10.ViewModel).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.AccountSettingInput.EnableCounterStrike, v => v.EnableCounterStrike.IsChecked).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeVillageId, v => v.CounterStrikeVillageId.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop1, v => v.CounterStrikeTroop1.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop2, v => v.CounterStrikeTroop2.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop3, v => v.CounterStrikeTroop3.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop4, v => v.CounterStrikeTroop4.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop5, v => v.CounterStrikeTroop5.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop6, v => v.CounterStrikeTroop6.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop7, v => v.CounterStrikeTroop7.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop8, v => v.CounterStrikeTroop8.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop9, v => v.CounterStrikeTroop9.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeTroop10, v => v.CounterStrikeTroop10.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeMaxLateSeconds, v => v.CounterStrikeMaxLateSeconds.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeServerSpeed, v => v.CounterStrikeServerSpeed.ViewModel).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.CounterStrikeEnemySpeed, v => v.CounterStrikeEnemySpeed.ViewModel).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.AccountSettingInput.OnlineHours, v => v.OnlineHours.ViewModel).DisposeWith(d);
 
+                this.Bind(ViewModel, vm => vm.OasisListText, v => v.OasisListText.Text).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.NeverAttackText, v => v.NeverAttackText.Text).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.TelegramBotToken, v => v.TelegramBotToken.Text).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.TelegramChatId, v => v.TelegramChatId.Text).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.TelegramNotifyOnAttack, v => v.TelegramNotifyOnAttack.IsChecked).DisposeWith(d);

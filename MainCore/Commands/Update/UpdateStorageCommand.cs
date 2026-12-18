@@ -51,6 +51,12 @@
                         taskManager.Add(dodgeTask);
                     }
 
+                    var counterStrikeTask = new CounterStrikePlanTask.Task(accountId, villageId);
+                    if (counterStrikeTask.CanStart(context) && !taskManager.IsExist<CounterStrikePlanTask.Task>(accountId, villageId))
+                    {
+                        taskManager.Add(counterStrikeTask);
+                    }
+
                     var defendDonateTask = new DefendDonateTask.Task(accountId, villageId);
                     if (defendDonateTask.CanStart(context) && !taskManager.IsExist<DefendDonateTask.Task>(accountId, villageId))
                     {

@@ -175,5 +175,27 @@
         // Appended at the end on purpose.
         TrainOfflineCoverMaxMinutes,
         HeroResourceReserve,
+
+        // 2026-12-18, user request (counter-strike, see CounterStrikeRules): when a catapult attack is on its way,
+        // send the typed (catapult-less) troops from one fixed village so they arrive in the attacker's village
+        // right after his slow army has walked home. VillageId = Village.Id of the sending village (0 = off).
+        // Troop1..10 = amounts by tribe slot. MaxLateSeconds = how late (after his return) we may arrive (default 3).
+        // ServerSpeed = typed server speed (0 = work it out from our own travel time). EnemySpeed = fields per hour
+        // of his slowest unit (default 3 = catapult). Appended at the end on purpose.
+        EnableCounterStrike,
+        CounterStrikeVillageId,
+        CounterStrikeTroop1,
+        CounterStrikeTroop2,
+        CounterStrikeTroop3,
+        CounterStrikeTroop4,
+        CounterStrikeTroop5,
+        CounterStrikeTroop6,
+        CounterStrikeTroop7,
+        CounterStrikeTroop8,
+        CounterStrikeTroop9,
+        CounterStrikeTroop10,
+        CounterStrikeMaxLateSeconds,
+        CounterStrikeServerSpeed,
+        CounterStrikeEnemySpeed,
     }
 }

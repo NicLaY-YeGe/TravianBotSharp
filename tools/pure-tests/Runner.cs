@@ -10,8 +10,9 @@ public static class Runner
             {
                 var cases = m.GetCustomAttributes<InlineDataAttribute>().Select(a => a.Data).ToList();
                 if (cases.Count == 0) cases.Add(Array.Empty<object?>());
-                foreach (var data in cases)
+                foreach (var data0 in cases)
                 {
+                    var data = data0 ?? new object?[] { null };
                     var name = $"{type.Name}.{m.Name}({string.Join(", ", data.Select(d => d?.ToString()))})";
                     try
                     {

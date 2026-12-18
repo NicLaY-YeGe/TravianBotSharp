@@ -46,6 +46,21 @@ namespace MainCore.UI.Models.Input
             ScoutAutoAttackTroop8.Set(settings.GetValueOrDefault(AccountSettingEnums.ScoutAutoAttackTroop8));
             ScoutAutoAttackTroop9.Set(settings.GetValueOrDefault(AccountSettingEnums.ScoutAutoAttackTroop9));
             ScoutAutoAttackTroop10.Set(settings.GetValueOrDefault(AccountSettingEnums.ScoutAutoAttackTroop10));
+            EnableCounterStrike = settings.GetValueOrDefault(AccountSettingEnums.EnableCounterStrike) == 1;
+            CounterStrikeVillageId.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeVillageId));
+            CounterStrikeTroop1.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop1));
+            CounterStrikeTroop2.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop2));
+            CounterStrikeTroop3.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop3));
+            CounterStrikeTroop4.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop4));
+            CounterStrikeTroop5.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop5));
+            CounterStrikeTroop6.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop6));
+            CounterStrikeTroop7.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop7));
+            CounterStrikeTroop8.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop8));
+            CounterStrikeTroop9.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop9));
+            CounterStrikeTroop10.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeTroop10));
+            CounterStrikeMaxLateSeconds.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeMaxLateSeconds, 3));
+            CounterStrikeServerSpeed.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeServerSpeed));
+            CounterStrikeEnemySpeed.Set(settings.GetValueOrDefault(AccountSettingEnums.CounterStrikeEnemySpeed, 3));
             EnableClaimDailyQuestReward = settings.GetValueOrDefault(AccountSettingEnums.EnableClaimDailyQuestReward, 1) == 1;
             EnableAttackCheck = settings.GetValueOrDefault(AccountSettingEnums.EnableAttackCheck, 1) == 1;
         }
@@ -81,6 +96,7 @@ namespace MainCore.UI.Models.Input
             var (attackWakeAfterMin, attackWakeAfterMax) = AttackWakeAfter.Get();
 
             var enableScoutAutoAttack = EnableScoutAutoAttack ? 1 : 0;
+            var enableCounterStrike = EnableCounterStrike ? 1 : 0;
             var enableClaimDailyQuestReward = EnableClaimDailyQuestReward ? 1 : 0;
             var enableAttackCheck = EnableAttackCheck ? 1 : 0;
 
@@ -136,6 +152,21 @@ namespace MainCore.UI.Models.Input
                 { AccountSettingEnums.ScoutAutoAttackTroop8, ScoutAutoAttackTroop8.Get() },
                 { AccountSettingEnums.ScoutAutoAttackTroop9, ScoutAutoAttackTroop9.Get() },
                 { AccountSettingEnums.ScoutAutoAttackTroop10, ScoutAutoAttackTroop10.Get() },
+                { AccountSettingEnums.EnableCounterStrike, enableCounterStrike },
+                { AccountSettingEnums.CounterStrikeVillageId, CounterStrikeVillageId.Get() },
+                { AccountSettingEnums.CounterStrikeTroop1, CounterStrikeTroop1.Get() },
+                { AccountSettingEnums.CounterStrikeTroop2, CounterStrikeTroop2.Get() },
+                { AccountSettingEnums.CounterStrikeTroop3, CounterStrikeTroop3.Get() },
+                { AccountSettingEnums.CounterStrikeTroop4, CounterStrikeTroop4.Get() },
+                { AccountSettingEnums.CounterStrikeTroop5, CounterStrikeTroop5.Get() },
+                { AccountSettingEnums.CounterStrikeTroop6, CounterStrikeTroop6.Get() },
+                { AccountSettingEnums.CounterStrikeTroop7, CounterStrikeTroop7.Get() },
+                { AccountSettingEnums.CounterStrikeTroop8, CounterStrikeTroop8.Get() },
+                { AccountSettingEnums.CounterStrikeTroop9, CounterStrikeTroop9.Get() },
+                { AccountSettingEnums.CounterStrikeTroop10, CounterStrikeTroop10.Get() },
+                { AccountSettingEnums.CounterStrikeMaxLateSeconds, CounterStrikeMaxLateSeconds.Get() },
+                { AccountSettingEnums.CounterStrikeServerSpeed, CounterStrikeServerSpeed.Get() },
+                { AccountSettingEnums.CounterStrikeEnemySpeed, CounterStrikeEnemySpeed.Get() },
                 { AccountSettingEnums.EnableClaimDailyQuestReward, enableClaimDailyQuestReward },
                 { AccountSettingEnums.EnableAttackCheck, enableAttackCheck },
             };
@@ -198,6 +229,24 @@ namespace MainCore.UI.Models.Input
         public AmountInputViewModel ScoutAutoAttackTroop8 { get; } = new();
         public AmountInputViewModel ScoutAutoAttackTroop9 { get; } = new();
         public AmountInputViewModel ScoutAutoAttackTroop10 { get; } = new();
+
+        [Reactive]
+        private bool _enableCounterStrike;
+
+        public AmountInputViewModel CounterStrikeVillageId { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop1 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop2 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop3 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop4 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop5 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop6 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop7 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop8 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop9 { get; } = new();
+        public AmountInputViewModel CounterStrikeTroop10 { get; } = new();
+        public AmountInputViewModel CounterStrikeMaxLateSeconds { get; } = new();
+        public AmountInputViewModel CounterStrikeServerSpeed { get; } = new();
+        public AmountInputViewModel CounterStrikeEnemySpeed { get; } = new();
 
         public AmountInputViewModel CombatCheckMaxAgeHours { get; } = new();
         public AmountInputViewModel CombatSafetyMarginPercent { get; } = new();

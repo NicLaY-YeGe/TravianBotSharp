@@ -133,5 +133,24 @@ namespace MainCore.Parsers
 
             return value.ParseLong();
         }
+
+        // 2026-12-18 (counter-strike): the confirmation screen of a movement shows "Duration: 0:12:34" as a
+        // countdown-style timer in div.in (span.timer value = seconds). UNVERIFIED against a real capture
+        // (none of the stored fixtures is a full confirmation screen) - null when absent, the caller then
+        // falls back to (arrival timestamp - now).
+        public static int? GetTravelSeconds(HtmlDocument doc)
+        {
+            var timer = doc.DocumentNode
+                .Descendants("div")
+                .Where(x => x.GetAttributeValue("class", "").Split(' ').Contains("in"))
+                .SelectMany(x => x.Descendants("span"))
+                .FirstOrDefault(x => x.GetAttributeValue("class", "").Split(' ').Contains("timer"));
+            if (timer is null) return null;
+
+            var raw = timer.GetAttributeValue("value", "");
+            if (string.IsNullOrWhiteSpace(raw)) raw = timer.GetAttributeValue("data-value", "");
+            var seconds = raw.ParseInt();
+            return seconds > 0 ? seconds : null;
+        }
     }
 }

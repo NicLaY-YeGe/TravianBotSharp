@@ -129,6 +129,14 @@ namespace MainCore.Services
                     var dodgeTroopTaskHandler = scope.GetHandler<DodgeTroopTask.Task>();
                     return await dodgeTroopTaskHandler.HandleAsync(dodgeTroopTask, cancellationToken);
 
+                case CounterStrikePlanTask.Task counterStrikePlanTask:
+                    var counterStrikePlanTaskHandler = scope.GetHandler<CounterStrikePlanTask.Task>();
+                    return await counterStrikePlanTaskHandler.HandleAsync(counterStrikePlanTask, cancellationToken);
+
+                case CounterStrikeSendTask.Task counterStrikeSendTask:
+                    var counterStrikeSendTaskHandler = scope.GetHandler<CounterStrikeSendTask.Task>();
+                    return await counterStrikeSendTaskHandler.HandleAsync(counterStrikeSendTask, cancellationToken);
+
                 case DefendDonateTask.Task defendDonateTask:
                     var defendDonateTaskHandler = scope.GetHandler<DefendDonateTask.Task>();
                     return await defendDonateTaskHandler.HandleAsync(defendDonateTask, cancellationToken);
