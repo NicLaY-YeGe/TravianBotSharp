@@ -100,6 +100,27 @@ namespace MainCore.Parsers
             return doc.GetElementbyId("confirmSendTroops");
         }
 
+        // Catapult target drop-down of the confirmation screen (2026-11-08, real capture). It is
+        // only on the page when catapults are part of the movement; which options it holds depends
+        // on the Rally Point level, so callers must check HasCatapultTargetOption before selecting.
+        public const string CatapultTargetSelectName = "troops[0][catapultTarget1]";
+
+        public static HtmlNode? GetCatapultTargetSelect(HtmlDocument doc)
+        {
+            return doc.DocumentNode
+                .Descendants("select")
+                .FirstOrDefault(x => x.GetAttributeValue("name", "") == CatapultTargetSelectName);
+        }
+
+        public static bool HasCatapultTargetOption(HtmlDocument doc, int value)
+        {
+            var select = GetCatapultTargetSelect(doc);
+            if (select is null) return false;
+
+            return select.Descendants("option")
+                .Any(x => x.GetAttributeValue("value", "") == $"{value}");
+        }
+
         // Unix timestamp of arrival, shown on the confirmation screen. Useful to log/verify
         // timing but not required to submit the movement.
         public static long? GetArrivalTimestamp(HtmlDocument doc)
@@ -111,6 +132,25 @@ namespace MainCore.Parsers
             if (string.IsNullOrEmpty(value)) return null;
 
             return value.ParseLong();
+        }
+
+        // 2026-12-18 (counter-strike): the confirmation screen of a movement shows "Duration: 0:12:34" as a
+        // countdown-style timer in div.in (span.timer value = seconds). UNVERIFIED against a real capture
+        // (none of the stored fixtures is a full confirmation screen) - null when absent, the caller then
+        // falls back to (arrival timestamp - now).
+        public static int? GetTravelSeconds(HtmlDocument doc)
+        {
+            var timer = doc.DocumentNode
+                .Descendants("div")
+                .Where(x => x.GetAttributeValue("class", "").Split(' ').Contains("in"))
+                .SelectMany(x => x.Descendants("span"))
+                .FirstOrDefault(x => x.GetAttributeValue("class", "").Split(' ').Contains("timer"));
+            if (timer is null) return null;
+
+            var raw = timer.GetAttributeValue("value", "");
+            if (string.IsNullOrWhiteSpace(raw)) raw = timer.GetAttributeValue("data-value", "");
+            var seconds = raw.ParseInt();
+            return seconds > 0 ? seconds : null;
         }
     }
 }

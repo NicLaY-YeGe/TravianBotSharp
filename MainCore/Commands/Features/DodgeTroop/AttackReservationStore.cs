@@ -33,6 +33,15 @@ namespace MainCore.Commands.Features.DodgeTroop
             return (created, true);
         }
 
+        // 2026-12-18 (counter-strike): a reservation for a timed strike, not for an incoming attack. The key is a
+        // NEGATIVE village id (-sending village) so it never collides with a real attacked village; the window is
+        // [confirmAt - lead, confirmAt + 15 s], so ordinary tasks cannot hold the queue when the click is due.
+        public static void RegisterFixed(int accountId, int keyId, DateTime confirmAt, int leadSeconds, DateTime now)
+        {
+            Prune(now);
+            Items[(accountId, keyId)] = new AttackReservation(confirmAt, leadSeconds);
+        }
+
         // Reservations of this account that have not ended yet (including ones that start later).
         public static IReadOnlyList<AttackReservation> GetActive(int accountId, DateTime now)
         {

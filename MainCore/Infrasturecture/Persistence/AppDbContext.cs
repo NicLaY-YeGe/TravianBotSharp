@@ -26,6 +26,7 @@ namespace MainCore.Infrasturecture.Persistence
         public DbSet<VillageSetting> VillagesSetting { get; set; }
         public DbSet<Farm> FarmLists { get; set; }
         public DbSet<RaidListEntry> RaidListEntries { get; set; }
+        public DbSet<TradeRoute> TradeRoutes { get; set; }
         public DbSet<ScoutedTargetGarrison> ScoutedTargetGarrisons { get; set; }
 
         #endregion table
@@ -84,6 +85,24 @@ namespace MainCore.Infrasturecture.Persistence
             {AccountSettingEnums.ScoutAutoAttackTroop9, 0 },
             {AccountSettingEnums.ScoutAutoAttackTroop10, 0 },
             {AccountSettingEnums.EnableClaimDailyQuestReward, 1 },
+            {AccountSettingEnums.EnableAttackCheck, 1 },
+            {AccountSettingEnums.TrainOfflineCoverMaxMinutes, 180 },
+            {AccountSettingEnums.HeroResourceReserve, 0 },
+            {AccountSettingEnums.EnableCounterStrike, 0 },
+            {AccountSettingEnums.CounterStrikeVillageId, 0 },
+            {AccountSettingEnums.CounterStrikeTroop1, 0 },
+            {AccountSettingEnums.CounterStrikeTroop2, 0 },
+            {AccountSettingEnums.CounterStrikeTroop3, 0 },
+            {AccountSettingEnums.CounterStrikeTroop4, 0 },
+            {AccountSettingEnums.CounterStrikeTroop5, 0 },
+            {AccountSettingEnums.CounterStrikeTroop6, 0 },
+            {AccountSettingEnums.CounterStrikeTroop7, 0 },
+            {AccountSettingEnums.CounterStrikeTroop8, 0 },
+            {AccountSettingEnums.CounterStrikeTroop9, 0 },
+            {AccountSettingEnums.CounterStrikeTroop10, 0 },
+            {AccountSettingEnums.CounterStrikeMaxLateSeconds, 3 },
+            {AccountSettingEnums.CounterStrikeServerSpeed, 0 },
+            {AccountSettingEnums.CounterStrikeEnemySpeed, 3 },
         }.ToImmutableDictionary();
 
         // All 24 bits set (hour 0 .. hour 23) = no restriction, matches pre-existing behavior
@@ -143,7 +162,9 @@ namespace MainCore.Infrasturecture.Persistence
 
         public static readonly ImmutableDictionary<VillageSettingEnums, int> VillageDefaultSettings = new Dictionary<VillageSettingEnums, int>
         {
-            {VillageSettingEnums.UseHeroResourceForBuilding, 0 },
+            // 2026-11-07 (user request): a newly founded village builds with the hero's inventory by default. Only rows that
+            // are MISSING are filled (FillVillageSettings), so every existing village keeps the value it already has.
+            {VillageSettingEnums.UseHeroResourceForBuilding, 1 },
             {VillageSettingEnums.ApplyRomanQueueLogicWhenBuilding, 0 },
             {VillageSettingEnums.UseSpecialUpgrade, 0 },
             {VillageSettingEnums.CompleteImmediately, 0 },
@@ -190,6 +211,103 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.DodgeTroopSlot, 1 },
 
             {VillageSettingEnums.DefendDonateEnable, 0 },
+            {VillageSettingEnums.DodgeRaidEnable, 0 },
+            {VillageSettingEnums.ConstructionFirst, 0 },
+            {VillageSettingEnums.BarrackRepeatTimeMin, 0 },
+            {VillageSettingEnums.BarrackRepeatTimeMax, 0 },
+            {VillageSettingEnums.StableRepeatTimeMin, 0 },
+            {VillageSettingEnums.StableRepeatTimeMax, 0 },
+            {VillageSettingEnums.GreatBarrackRepeatTimeMin, 0 },
+            {VillageSettingEnums.GreatBarrackRepeatTimeMax, 0 },
+            {VillageSettingEnums.GreatStableRepeatTimeMin, 0 },
+            {VillageSettingEnums.GreatStableRepeatTimeMax, 0 },
+            {VillageSettingEnums.WorkshopRepeatTimeMin, 0 },
+            {VillageSettingEnums.WorkshopRepeatTimeMax, 0 },
+            {VillageSettingEnums.TrainInfantry1AmountMin, 0 },
+            {VillageSettingEnums.TrainInfantry1AmountMax, 0 },
+            {VillageSettingEnums.TrainInfantry1RepeatMin, 0 },
+            {VillageSettingEnums.TrainInfantry1RepeatMax, 0 },
+            {VillageSettingEnums.TrainInfantry2AmountMin, 0 },
+            {VillageSettingEnums.TrainInfantry2AmountMax, 0 },
+            {VillageSettingEnums.TrainInfantry2RepeatMin, 0 },
+            {VillageSettingEnums.TrainInfantry2RepeatMax, 0 },
+            {VillageSettingEnums.TrainInfantry3AmountMin, 0 },
+            {VillageSettingEnums.TrainInfantry3AmountMax, 0 },
+            {VillageSettingEnums.TrainInfantry3RepeatMin, 0 },
+            {VillageSettingEnums.TrainInfantry3RepeatMax, 0 },
+            {VillageSettingEnums.TrainInfantry4AmountMin, 0 },
+            {VillageSettingEnums.TrainInfantry4AmountMax, 0 },
+            {VillageSettingEnums.TrainInfantry4RepeatMin, 0 },
+            {VillageSettingEnums.TrainInfantry4RepeatMax, 0 },
+            {VillageSettingEnums.TrainCavalry1AmountMin, 0 },
+            {VillageSettingEnums.TrainCavalry1AmountMax, 0 },
+            {VillageSettingEnums.TrainCavalry1RepeatMin, 0 },
+            {VillageSettingEnums.TrainCavalry1RepeatMax, 0 },
+            {VillageSettingEnums.TrainCavalry2AmountMin, 0 },
+            {VillageSettingEnums.TrainCavalry2AmountMax, 0 },
+            {VillageSettingEnums.TrainCavalry2RepeatMin, 0 },
+            {VillageSettingEnums.TrainCavalry2RepeatMax, 0 },
+            {VillageSettingEnums.TrainCavalry3AmountMin, 0 },
+            {VillageSettingEnums.TrainCavalry3AmountMax, 0 },
+            {VillageSettingEnums.TrainCavalry3RepeatMin, 0 },
+            {VillageSettingEnums.TrainCavalry3RepeatMax, 0 },
+            {VillageSettingEnums.TrainCavalry4AmountMin, 0 },
+            {VillageSettingEnums.TrainCavalry4AmountMax, 0 },
+            {VillageSettingEnums.TrainCavalry4RepeatMin, 0 },
+            {VillageSettingEnums.TrainCavalry4RepeatMax, 0 },
+            {VillageSettingEnums.TrainSiege1AmountMin, 0 },
+            {VillageSettingEnums.TrainSiege1AmountMax, 0 },
+            {VillageSettingEnums.TrainSiege1RepeatMin, 0 },
+            {VillageSettingEnums.TrainSiege1RepeatMax, 0 },
+            {VillageSettingEnums.TrainSiege2AmountMin, 0 },
+            {VillageSettingEnums.TrainSiege2AmountMax, 0 },
+            {VillageSettingEnums.TrainSiege2RepeatMin, 0 },
+            {VillageSettingEnums.TrainSiege2RepeatMax, 0 },
+            {VillageSettingEnums.BarrackHorizonMin, 0 },
+            {VillageSettingEnums.BarrackHorizonTarget, 0 },
+            {VillageSettingEnums.StableHorizonMin, 0 },
+            {VillageSettingEnums.StableHorizonTarget, 0 },
+            {VillageSettingEnums.GreatBarrackHorizonMin, 0 },
+            {VillageSettingEnums.GreatBarrackHorizonTarget, 0 },
+            {VillageSettingEnums.GreatStableHorizonMin, 0 },
+            {VillageSettingEnums.GreatStableHorizonTarget, 0 },
+            {VillageSettingEnums.WorkshopHorizonMin, 0 },
+            {VillageSettingEnums.WorkshopHorizonTarget, 0 },
+            {VillageSettingEnums.TrainUseNpc, 0 },
+            {VillageSettingEnums.TrainUseHeroResource, 0 },
+            {VillageSettingEnums.OasisScoutAnimalTroopSlot, 0 },
+            {VillageSettingEnums.OasisScoutAnimalMinTroops, 3 },
+            {VillageSettingEnums.OasisScoutAnimalMaxTroops, 8 },
+            {VillageSettingEnums.OasisScoutAnimalMaxPower, 0 },
+            {VillageSettingEnums.ConstructionReservePercent, 0 },
+            {VillageSettingEnums.BuyCropEnable, 0 },
+            {VillageSettingEnums.BuyCropGranaryPercent, 20 },
+            {VillageSettingEnums.BuyCropTargetPercent, 60 },
+            {VillageSettingEnums.BuyCropMaxMinutes, 120 },
+            {VillageSettingEnums.TrainShareEnable, 0 },
+            {VillageSettingEnums.TrainShareInfantry1, 0 },
+            {VillageSettingEnums.TrainShareInfantry2, 0 },
+            {VillageSettingEnums.TrainShareInfantry3, 0 },
+            {VillageSettingEnums.TrainShareInfantry4, 0 },
+            {VillageSettingEnums.TrainShareCavalry1, 0 },
+            {VillageSettingEnums.TrainShareCavalry2, 0 },
+            {VillageSettingEnums.TrainShareCavalry3, 0 },
+            {VillageSettingEnums.TrainShareCavalry4, 0 },
+            {VillageSettingEnums.TrainShareSiege1, 0 },
+            {VillageSettingEnums.TrainShareSiege2, 0 },
+            {VillageSettingEnums.TrainShareTriggerPercent, 20 },
+            {VillageSettingEnums.TrainShareQueueMaxMinutes, 360 },
+            {VillageSettingEnums.FlexibleBuildOrderEnable, 0 },
+            {VillageSettingEnums.FlexibleBuildOrderWaitMinutes, 20 },
+            {VillageSettingEnums.ParkTroopsEnable, 0 },
+            {VillageSettingEnums.ParkTroopsSlotsMask, 0 },
+            {VillageSettingEnums.ParkTroopsTargetX, 0 },
+            {VillageSettingEnums.ParkTroopsTargetY, 0 },
+            {VillageSettingEnums.ParkTroopsLeadMinMinutes, 10 },
+            {VillageSettingEnums.ParkTroopsLeadMaxMinutes, 20 },
+            {VillageSettingEnums.ParkTroopsOasisHoldMinMinutes, 30 },
+            {VillageSettingEnums.ParkTroopsOasisHoldMaxMinutes, 45 },
+            {VillageSettingEnums.BuildingPaused, 0 },
 
             {VillageSettingEnums.SmithyUpgradeEnable, 0 },
             {VillageSettingEnums.SmithyUpgradeTroopSlot, 1 },
@@ -381,6 +499,32 @@ namespace MainCore.Infrasturecture.Persistence
         // the full current model; this pulls out just the statement(s) that mention
         // RaidListEntries and runs those standalone, rewritten to be idempotent
         // (IF NOT EXISTS) so it's safe to call unconditionally on every startup.
+        // Same hand-written schema patch as EnsureRaidListEntriesTableExists (the project has no
+        // EF migrations): creates the TradeRoutes table (and its indexes) if it is missing.
+        public void EnsureTradeRoutesTableExists()
+        {
+            var fullScript = Database.GenerateCreateScript();
+            var statements = fullScript.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            foreach (var statement in statements)
+            {
+                if (!statement.Contains("\"TradeRoutes\"", StringComparison.Ordinal)) continue;
+
+                var idempotent = statement switch
+                {
+                    _ when statement.Contains("CREATE TABLE", StringComparison.Ordinal)
+                        => statement.Replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"),
+                    _ when statement.Contains("CREATE UNIQUE INDEX", StringComparison.Ordinal)
+                        => statement.Replace("CREATE UNIQUE INDEX", "CREATE UNIQUE INDEX IF NOT EXISTS"),
+                    _ when statement.Contains("CREATE INDEX", StringComparison.Ordinal)
+                        => statement.Replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS"),
+                    _ => statement,
+                };
+
+                Database.ExecuteSqlRaw(idempotent);
+            }
+        }
+
         public void EnsureRaidListEntriesTableExists()
         {
             var fullScript = Database.GenerateCreateScript();
