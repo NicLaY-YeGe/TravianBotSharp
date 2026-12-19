@@ -77,6 +77,22 @@ namespace MainCore.Services
                     var npcTaskHandler = scope.GetHandler<NpcTask.Task>();
                     return await npcTaskHandler.HandleAsync(npcTask, cancellationToken);
 
+                case RefreshVillageOverviewTask.Task refreshVillageOverviewTask:
+                    var refreshVillageOverviewTaskHandler = scope.GetHandler<RefreshVillageOverviewTask.Task>();
+                    return await refreshVillageOverviewTaskHandler.HandleAsync(refreshVillageOverviewTask, cancellationToken);
+
+                case ReadVillagePopulationTask.Task readVillagePopulationTask:
+                    var readVillagePopulationTaskHandler = scope.GetHandler<ReadVillagePopulationTask.Task>();
+                    return await readVillagePopulationTaskHandler.HandleAsync(readVillagePopulationTask, cancellationToken);
+
+                case BuyCropTask.Task buyCropTask:
+                    var buyCropTaskHandler = scope.GetHandler<BuyCropTask.Task>();
+                    return await buyCropTaskHandler.HandleAsync(buyCropTask, cancellationToken);
+
+                case ShareTrainTask.Task shareTrainTask:
+                    var shareTrainTaskHandler = scope.GetHandler<ShareTrainTask.Task>();
+                    return await shareTrainTaskHandler.HandleAsync(shareTrainTask, cancellationToken);
+
                 case SendCropTask.Task sendCropTask:
                     var sendCropTaskHandler = scope.GetHandler<SendCropTask.Task>();
                     return await sendCropTaskHandler.HandleAsync(sendCropTask, cancellationToken);
@@ -105,9 +121,21 @@ namespace MainCore.Services
                     var overflowToHammerTaskHandler = scope.GetHandler<OverflowToHammerTask.Task>();
                     return await overflowToHammerTaskHandler.HandleAsync(overflowToHammerTask, cancellationToken);
 
+                case ParkTroopsTask.Task parkTroopsTask:
+                    var parkTroopsTaskHandler = scope.GetHandler<ParkTroopsTask.Task>();
+                    return await parkTroopsTaskHandler.HandleAsync(parkTroopsTask, cancellationToken);
+
                 case DodgeTroopTask.Task dodgeTroopTask:
                     var dodgeTroopTaskHandler = scope.GetHandler<DodgeTroopTask.Task>();
                     return await dodgeTroopTaskHandler.HandleAsync(dodgeTroopTask, cancellationToken);
+
+                case CounterStrikePlanTask.Task counterStrikePlanTask:
+                    var counterStrikePlanTaskHandler = scope.GetHandler<CounterStrikePlanTask.Task>();
+                    return await counterStrikePlanTaskHandler.HandleAsync(counterStrikePlanTask, cancellationToken);
+
+                case CounterStrikeSendTask.Task counterStrikeSendTask:
+                    var counterStrikeSendTaskHandler = scope.GetHandler<CounterStrikeSendTask.Task>();
+                    return await counterStrikeSendTaskHandler.HandleAsync(counterStrikeSendTask, cancellationToken);
 
                 case DefendDonateTask.Task defendDonateTask:
                     var defendDonateTaskHandler = scope.GetHandler<DefendDonateTask.Task>();
@@ -183,6 +211,10 @@ namespace MainCore.Services
                     var applyBuildTemplateTaskHandler = scope.GetHandler<ApplyBuildTemplateTask.Task>();
                     return await applyBuildTemplateTaskHandler.HandleAsync(applyBuildTemplateTask, cancellationToken);
 
+                case TradeRouteTask.Task tradeRouteTask:
+                    var tradeRouteTaskHandler = scope.GetHandler<TradeRouteTask.Task>();
+                    return await tradeRouteTaskHandler.HandleAsync(tradeRouteTask, cancellationToken);
+
                 case RaidListTask.Task raidListTask:
                     var raidListTaskHandler = scope.GetHandler<RaidListTask.Task>();
                     return await raidListTaskHandler.HandleAsync(raidListTask, cancellationToken);
@@ -223,6 +255,12 @@ namespace MainCore.Services
                 case ScoutAutoAttackTask.Task scoutAutoAttackTask:
                     var scoutAutoAttackTaskHandler = scope.GetHandler<ScoutAutoAttackTask.Task>();
                     return await scoutAutoAttackTaskHandler.HandleAsync(scoutAutoAttackTask, cancellationToken);
+
+                // 2026-10-25: AttackCheckTask (periodic village-list look that starts Dodge/Defend).
+                // Bootstrapped in RxQueue.AccountInitHandler too - both places, see CLAUDE.md rule 1.
+                case AttackCheckTask.Task attackCheckTask:
+                    var attackCheckTaskHandler = scope.GetHandler<AttackCheckTask.Task>();
+                    return await attackCheckTaskHandler.HandleAsync(attackCheckTask, cancellationToken);
 
                 default:
                     throw new NotImplementedException($"Task {task.GetType().Name} is not implemented");

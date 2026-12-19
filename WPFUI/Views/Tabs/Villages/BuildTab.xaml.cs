@@ -33,6 +33,11 @@ namespace WPFUI.Views.Tabs.Villages
                 this.BindCommand(ViewModel, vm => vm.UpgradeOneLevelCommand, v => v.UpgradeOneLevelButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.UpgradeMaxLevelCommand, v => v.UpgradeMaxLevelButton).DisposeWith(d);
 
+                this.BindCommand(ViewModel, vm => vm.TogglePauseCommand, v => v.PauseButton).DisposeWith(d);
+                this.OneWayBind(ViewModel, vm => vm.PauseButtonText, v => v.PauseButton.Content).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.PauseAllVillagesCommand, v => v.PauseAllButton).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.ResumeAllVillagesCommand, v => v.ResumeAllButton).DisposeWith(d);
+
                 this.BindCommand(ViewModel, vm => vm.ImportCommand, v => v.ImportButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ExportCommand, v => v.ExportButton).DisposeWith(d);
 
