@@ -139,5 +139,60 @@ namespace MainCore.Test.Parsers
             AllianceBonusParser.IsDailyLimitReached(doc).ShouldBeTrue();
             AllianceBonusParser.GetDailyLimitRemaining(doc).ShouldBe(0);
         }
+
+        // Fourth real capture (live 2026-12-19 04:01): the alliance's Recruitment bonus was being
+        // upgraded - its radio is disabled="disabled" and its label has class "upgrading".
+        private const string RecruitmentUpgrading = "Parsers/AllianceBonus/Bonuses_RecruitmentUpgrading.html";
+
+        [Fact]
+        public void RecruitmentUpgrading_RecruitmentRadioIsDisabled_OthersAreOpen()
+        {
+            var doc = Load(RecruitmentUpgrading);
+
+            AllianceBonusParser.IsBonusRadioDisabled(AllianceBonusParser.GetRecruitmentBonusRadio(doc)!).ShouldBeTrue();
+            AllianceBonusParser.DescribeBonusStates(doc)
+                .ShouldBe("Recruitment=disabled, Philosophy=open, Metallurgy=open, Commerce=open");
+        }
+
+        [Fact]
+        public void RecruitmentUpgrading_FirstSelectableBonus_IsPhilosophy()
+        {
+            var bonus = AllianceBonusParser.GetFirstSelectableBonus(Load(RecruitmentUpgrading));
+
+            bonus.ShouldNotBeNull();
+            bonus.Value.RadioId.ShouldBe("bonusCPProduction");
+            bonus.Value.Name.ShouldBe("Philosophy");
+        }
+
+        [Theory]
+        [InlineData(Capture1)]
+        [InlineData(Capture2)]
+        public void NormalPage_FirstSelectableBonus_IsRecruitment(string file)
+        {
+            var bonus = AllianceBonusParser.GetFirstSelectableBonus(Load(file));
+
+            bonus.ShouldNotBeNull();
+            bonus.Value.RadioId.ShouldBe("bonusTroopProductionSpeed");
+        }
+
+        [Fact]
+        public void AllBonusesDisabled_NothingIsSelectable()
+        {
+            var doc = new HtmlDocument();
+            doc.LoadHtml("<input type=\"radio\" id=\"bonusTroopProductionSpeed\" disabled=\"disabled\"><input type=\"radio\" id=\"bonusCPProduction\" disabled=\"disabled\"><input type=\"radio\" id=\"bonusSmithyPower\" disabled=\"disabled\">");
+
+            AllianceBonusParser.GetFirstSelectableBonus(doc).ShouldBeNull();
+            AllianceBonusParser.DescribeBonusStates(doc)
+                .ShouldBe("Recruitment=disabled, Philosophy=disabled, Metallurgy=disabled, Commerce=missing");
+        }
+
+        [Fact]
+        public void BonusLabel_IsFoundByRadioId()
+        {
+            var doc = Load(RecruitmentUpgrading);
+
+            AllianceBonusParser.HasBonusLabel(doc, "bonusCPProduction").ShouldBeTrue();
+            AllianceBonusParser.HasBonusLabel(doc, "bonusDoesNotExist").ShouldBeFalse();
+        }
     }
 }

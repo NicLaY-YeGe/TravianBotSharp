@@ -386,7 +386,7 @@ namespace MainCore.Tasks
             if (donateResult.IsFailed) return Abort(pauseToken, donateResult.Errors, logger);
 
             logger.Information(
-                "Defend done for {VillageId}: trained {Trained} troop(s), donated {Donated} resources to the alliance Recruitment bonus{Note}.",
+                "Defend done for {VillageId}: trained {Trained} troop(s), donated {Donated} resources to an alliance bonus (Recruitment, else the first open one){Note}.",
                 task.VillageId, trained, donateResult.Value,
                 unreadable > 0 || donateResult.Value >= stock.Total ? "" : " (the rest stays in the village)");
 

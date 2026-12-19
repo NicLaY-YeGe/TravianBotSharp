@@ -52,6 +52,53 @@ namespace MainCore.Parsers
             return doc.GetElementbyId("bonusTroopProductionSpeed");
         }
 
+        // 2026-12-19 (live log 04:00: the Recruitment bonus was being upgraded, its radio was
+        // disabled="disabled" and its label had class "upgrading"; the bot waited its whole 60 s for
+        // an element Playwright reports as not enabled). The donation now picks the first bonus that
+        // can actually receive a contribution, in this order (= the page order; user decision
+        // 2026-12-19: "Recruitment first, otherwise one of the others").
+        public static readonly (string RadioId, string Name)[] BonusPreference =
+        [
+            ("bonusTroopProductionSpeed", "Recruitment"),
+            ("bonusCPProduction", "Philosophy"),
+            ("bonusSmithyPower", "Metallurgy"),
+            ("bonusMerchantCapacity", "Commerce"),
+        ];
+
+        // A bonus that is being upgraded (or is maxed) keeps its radio but with the "disabled" attribute.
+        public static bool IsBonusRadioDisabled(HtmlNode radio)
+        {
+            return radio.Attributes["disabled"] is not null;
+        }
+
+        // First bonus of BonusPreference whose radio is on the page and not disabled; null when none.
+        public static (string RadioId, string Name)? GetFirstSelectableBonus(HtmlDocument doc)
+        {
+            foreach (var bonus in BonusPreference)
+            {
+                var radio = doc.GetElementbyId(bonus.RadioId);
+                if (radio is null || IsBonusRadioDisabled(radio)) continue;
+                return bonus;
+            }
+            return null;
+        }
+
+        // "Recruitment=disabled, Philosophy=open, Metallurgy=open, Commerce=missing" - for log lines.
+        public static string DescribeBonusStates(HtmlDocument doc)
+        {
+            return string.Join(", ", BonusPreference.Select(b =>
+            {
+                var radio = doc.GetElementbyId(b.RadioId);
+                var state = radio is null ? "missing" : IsBonusRadioDisabled(radio) ? "disabled" : "open";
+                return $"{b.Name}={state}";
+            }));
+        }
+
+        public static bool HasBonusLabel(HtmlDocument doc, string radioId)
+        {
+            return doc.DocumentNode.Descendants("label").Any(x => x.GetAttributeValue("for", "") == radioId);
+        }
+
         public static HtmlNode? GetContributeButton(HtmlDocument doc)
         {
             return doc.GetElementbyId("donate_green");

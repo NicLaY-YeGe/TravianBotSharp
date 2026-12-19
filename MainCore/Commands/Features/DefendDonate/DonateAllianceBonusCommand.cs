@@ -1,8 +1,9 @@
 namespace MainCore.Commands.Features.DefendDonate
 {
     // Donates up to (Wood, Clay, Iron, Crop) from the CURRENTLY ACTIVE village to the alliance's
-    // Recruitment (Faster troop production) bonus via /alliance/bonuses. Always the Recruitment
-    // bonus, per explicit user choice (re-confirmed 2026-10-22).
+    // Recruitment (Faster troop production) bonus via /alliance/bonuses. Recruitment first; when its
+    // radio is disabled (bonus being upgraded) the first open one of Philosophy / Metallurgy /
+    // Commerce is used (user decision 2026-12-19, after the live 04:00 failure).
     //
     // Reworked 2026-10-22 against two real page captures. The page is JS-driven: the Contribute
     // button only loses its "disabled" class once a bonus is selected AND a valid amount is typed,
@@ -82,20 +83,27 @@ namespace MainCore.Commands.Features.DefendDonate
                 return 0L;
             }
 
-            // The Recruitment bonus must be on the page at all (not an alliance member, bonus not unlocked...).
-            By bonusSelector;
-            if (AllianceBonusParser.GetRecruitmentBonusLabel(browser.Html) is not null)
+            // Pick the bonus to donate to: Recruitment when it can take a contribution, otherwise the
+            // next open one (Philosophy, Metallurgy, Commerce). Live 2026-12-19 04:00: Recruitment was
+            // being upgraded - radio disabled="disabled", label class "upgrading" - and the old code
+            // waited its full 60 s for it. Nothing open at all = a quick, explained skip.
+            var bonus = AllianceBonusParser.GetFirstSelectableBonus(browser.Html);
+            if (bonus is null)
             {
-                bonusSelector = By.CssSelector("label[for=\"bonusTroopProductionSpeed\"]");
+                return Skip.Error.WithError(
+                    $"Village {command.VillageId}: no alliance bonus can take a contribution right now ({AllianceBonusParser.DescribeBonusStates(browser.Html)}), nothing donated (the resources stay in the village).");
             }
-            else if (AllianceBonusParser.GetRecruitmentBonusRadio(browser.Html) is not null)
+
+            var (bonusRadioId, bonusName) = bonus.Value;
+            if (bonusRadioId != "bonusTroopProductionSpeed")
             {
-                bonusSelector = By.Id("bonusTroopProductionSpeed");
+                logger.Information("Alliance donation from {VillageId}: Recruitment cannot take a contribution now ({States}) - donating to {Bonus} instead.",
+                    command.VillageId, AllianceBonusParser.DescribeBonusStates(browser.Html), bonusName);
             }
-            else
-            {
-                return Skip.Error.WithError($"Village {command.VillageId}: the Recruitment bonus is not on the alliance bonus page.");
-            }
+
+            By bonusSelector = AllianceBonusParser.HasBonusLabel(browser.Html, bonusRadioId)
+                ? By.CssSelector($"label[for=\"{bonusRadioId}\"]")
+                : By.Id(bonusRadioId);
 
             var requested = new Dictionary<int, long>
             {
@@ -134,8 +142,16 @@ namespace MainCore.Commands.Features.DefendDonate
             var donatedBefore = Math.Max(AllianceBonusParser.GetDonatedToday(browser.Html), AllianceBonusParser.GetDonatedTodayShown(browser.Html));
 
             // 1) select the bonus
-            var (_, isFailed, bonusElement, errors) = await browser.GetElement(bonusSelector, cancellationToken);
-            if (isFailed) return Result.Fail(errors).WithError("Failed to find the Recruitment bonus selector");
+            // Bounded: a bonus that is not selectable must not eat the whole donation budget (it did on 2026-12-19).
+            using var selectorWindow = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            selectorWindow.CancelAfter(ButtonEnableTimeout);
+            var (_, isFailed, bonusElement, errors) = await browser.GetElement(bonusSelector, selectorWindow.Token);
+            if (isFailed)
+            {
+                if (cancellationToken.IsCancellationRequested) return Result.Fail(errors);
+                return Skip.Error.WithError(
+                    $"Village {command.VillageId}: the {bonusName} bonus could not be selected within {ButtonEnableTimeout.TotalSeconds:0}s ({AllianceBonusParser.DescribeBonusStates(browser.Html)}), nothing donated.");
+            }
 
             var result = await browser.Click(bonusElement, cancellationToken);
             if (result.IsFailed) return Result.Fail(result.Errors);
@@ -183,9 +199,10 @@ namespace MainCore.Commands.Features.DefendDonate
                     || AllianceBonusParser.GetDonationResponseText(doc) is not null);
             if (confirmResult.IsSuccess)
             {
-                logger.Information("Donated {Total} resources ({Details}) to the alliance's Recruitment bonus from {VillageId}; daily total now {Today}.",
+                logger.Information("Donated {Total} resources ({Details}) to the alliance's {Bonus} bonus from {VillageId}; daily total now {Today}.",
                     runningTotal,
                     string.Join(", ", toDonate.Select(x => $"{AllianceBonusParser.ResourceInputIds[x.Key]}={x.Value}")),
+                    bonusName,
                     command.VillageId,
                     Math.Max(AllianceBonusParser.GetDonatedToday(browser.Html), AllianceBonusParser.GetDonatedTodayShown(browser.Html)));
                 return Result.Ok(runningTotal);

@@ -5,6 +5,8 @@ risk / cleanup; **P3** = ideas. Updated 2026-11-19.
 
 ## P0
 
+- [x] (fixed 2026-12-19, verify live) **Defend donation failed while the alliance Recruitment bonus was being upgraded** (log 04:00:43 / 04:03:11, radio `disabled`). Now donates to the first open bonus (Recruitment, Philosophy, Metallurgy, Commerce) or skips fast. Verify on the next attack with Recruitment upgrading: log `donating to Philosophy instead` then `Donated N resources ... Philosophy bonus`; if it says `no alliance bonus can take a contribution`, all four were busy.
+
 - [x] (fixed 2026-11-21, verify live) **Template applied to a new village kept only the resource-field jobs** (logs 2026-11-20 17:17 village 45711 `38/66`; 2026-11-21 17:31 village 46970 `18 field rows, 0 centre rows`). Cause: the task ran before the dorf2 scan; its wait lived in a `CanStart` nobody calls. Now `ApplyBuildTemplateTask` waits/scans itself (`TemplateApplyRules`). Verify on the next founded village: log "the village centre is not scanned yet - scanning it", then `Applied default build template ...: 66/66 jobs matched` (or 63/66 style counts only for a real layout reason). Older villages are not repaired.
 - [x] (fixed 2026-11-21, verify live) **Flexible build order: the out-of-order plan timed out in `ToBuildingByLocation`** (log 2026-11-20 18:05: browser stayed on the first job's build page). The bypass plan now navigates to dorf1/dorf2 first. Verify: next "building X instead" line is followed by `ToDorf` and a started build.
 
